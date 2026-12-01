@@ -34,6 +34,10 @@ def create_app(test_config=None):
 
     # Gan extensions vao app, khong tao database/model tai buoc khoi tao nay.
     db.init_app(app)
+
+    # Nạp toàn bộ models để Flask-Migrate nhận diện
+    from app import models
+
     migrate.init_app(app, db)
     login_manager.login_view = app.config["LOGIN_VIEW"]
     login_manager.login_message = app.config["LOGIN_MESSAGE"]
