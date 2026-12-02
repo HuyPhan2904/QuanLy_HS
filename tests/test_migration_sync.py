@@ -19,11 +19,11 @@ def test_upgrade_from_legacy_heads(tmp_path, monkeypatch):
                 c.execute(text(sql))
         upgrade(directory=migrations,revision='head')
         with db.engine.connect() as c:
-            assert c.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='20261202_unified'
+            assert c.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='20261202_uml_complete'
             assert c.execute(text('SELECT count(*) FROM phan_cong_giang_day')).scalar_one()==2
             assert c.execute(text('SELECT count(*) FROM bang_diem')).scalar_one()==2
             assert c.execute(text('SELECT count(*) FROM nguoi_dung_vai_tro')).scalar_one()==1
             assert c.execute(text('SELECT count(*) FROM khoi_mon_hoc')).scalar_one()==1
-            assert c.execute(text('SELECT count(*) FROM lich_su_quy_dinh')).scalar_one()==1
+            assert c.execute(text('SELECT count(*) FROM quy_dinh')).scalar_one()==1
             assert c.exec_driver_sql('PRAGMA foreign_key_check').fetchall()==[]
             assert c.exec_driver_sql('PRAGMA foreign_keys').scalar()==1

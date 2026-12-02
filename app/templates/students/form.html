@@ -14,13 +14,13 @@
 <label>Năm học<select class="input" name="ma_nam_hoc" required><option value="">Chọn năm</option>{% for y in years %}<option value="{{ y.ma_nam_hoc }}" {{ 'selected' if f.get('ma_nam_hoc')==y.ma_nam_hoc|string }}>{{ y.ten_nam_hoc }}</option>{% endfor %}</select></label>
 <label>Khối tiếp nhận<select class="input" name="ma_khoi" required><option value="">Chọn khối</option>{% for k in blocks %}<option value="{{ k.ma_khoi }}" {{ 'selected' if f.get('ma_khoi')==k.ma_khoi|string }}>{{ k.ten_khoi }}</option>{% endfor %}</select></label>
 <h3 class="form-wide">Tuyển sinh lớp 10</h3>
-<label>Phương thức<select class="input" name="phuong_thuc"><option value="">Chọn</option><option value="THI_TUYEN">Thi tuyển</option><option value="XET_HOC_BA">Xét học bạ</option></select></label>
+<label>Phương thức<select class="input" name="phuong_thuc"><option value="">Chọn</option><option value="THI_TUYEN" {{ 'selected' if f.get('phuong_thuc')=='THI_TUYEN' }}>Thi tuyển</option><option value="XET_HOC_BA" {{ 'selected' if f.get('phuong_thuc')=='XET_HOC_BA' }}>Xét học bạ</option></select></label>
 <label>Điểm xét tuyển<input class="input" name="diem_xet_tuyen" type="number" min="0" max="10" step="0.1" value="{{ f.get('diem_xet_tuyen','') }}"></label>
 <h3 class="form-wide">Chuyển trường vào lớp 11/12 (bỏ qua nếu tuyển sinh lớp 10)</h3>
 <label>Trường cũ<input class="input" name="truong_cu" maxlength="150" value="{{ f.get('truong_cu','') }}"></label>
-<label>Năm học trước<select class="input" name="ma_nam_hoc_truoc"><option value="">Chọn năm</option>{% for y in years %}<option value="{{ y.ma_nam_hoc }}">{{ y.ten_nam_hoc }}</option>{% endfor %}</select></label>
-<label>Điểm TB năm trước<input class="input" name="diem_tb_ca_nam" type="number" min="0" max="10" step="0.1"></label>
-<label>Rèn luyện<select class="input" name="ket_qua_ren_luyen"><option value="">Chọn</option>{% for v in ['TOT','KHA','DAT','CHUA_DAT'] %}<option>{{ v }}</option>{% endfor %}</select></label>
+<label>Năm học trước<select class="input" name="ma_nam_hoc_truoc"><option value="">Chọn năm</option>{% for y in years %}<option value="{{ y.ma_nam_hoc }}" {{ 'selected' if f.get('ma_nam_hoc_truoc')==y.ma_nam_hoc|string }}>{{ y.ten_nam_hoc }}</option>{% endfor %}</select></label>
+<label>Điểm TB năm trước<input class="input" name="diem_tb_ca_nam" type="number" min="0" max="10" step="0.1" value="{{ f.get('diem_tb_ca_nam','') }}"></label>
+<label>Rèn luyện<select class="input" name="ket_qua_ren_luyen"><option value="">Chọn</option>{% for v in ['TOT','KHA','DAT','CHUA_DAT'] %}<option value="{{ v }}" {{ 'selected' if f.get('ket_qua_ren_luyen')==v }}>{{ v }}</option>{% endfor %}</select></label>
 {% endif %}
-<div class="actions form-wide"><button class="btn btn-primary">Lưu</button><a class="btn" href="{{ url_for('students.index') }}">Hủy</a></div>
+<div class="actions form-wide"><button class="btn btn-primary">{{ 'Lưu' if student else 'Xem trước hồ sơ' }}</button><a class="btn" href="{{ url_for('students.index') }}">Hủy</a></div>
 </form></section>{% endblock %}

@@ -10,7 +10,7 @@ load_dotenv()
 
 class Config:
     # Khong su dung secret key mac dinh khi trien khai that.
-    SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "dev-only-change-this-secret-key")
+    SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "")
 
     # Duong dan sqlite:///school.db duoc Flask-SQLAlchemy dat trong instance/.
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///school.db")

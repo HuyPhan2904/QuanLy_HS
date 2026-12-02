@@ -49,7 +49,7 @@ def _clean(form,student=None):
         on=student.ngay_tiep_nhan if student else date.today()
         if on is None: raise StudentServiceError('Thiếu ngày tiếp nhận cũ; cần đối chiếu hồ sơ trước khi sửa ngày sinh.')
         rules=get_rules(on)
-        if not rules['TUOI_TOI_THIEU']<=calculate_age(birth,on)<=rules['TUOI_TOI_DA']:
+        if not HocSinh(ngay_sinh=birth).kiem_tra_tuoi(rules['TUOI_TOI_THIEU'], rules['TUOI_TOI_DA'], on):
             raise StudentServiceError('Tuổi tại ngày tiếp nhận không phù hợp quy định.')
     phone=(form.get('so_dien_thoai') or '').strip() or None; email=(form.get('email') or '').strip() or None
     if phone and not re.fullmatch(r'[0-9+\s.\-]{8,15}',phone): raise StudentServiceError('Số điện thoại không hợp lệ.')
@@ -64,7 +64,8 @@ def _score(raw):
     return v
 
 
-def _intake(form,student):
+def _intake_data(form):
+    prior = None
     year=dao.get_year(_id(form.get('ma_nam_hoc'))); block=dao.get_block(_id(form.get('ma_khoi')))
     _date_for(year)
     if not block or block.ten_khoi not in ('10','11','12'): raise StudentServiceError('Khối không hợp lệ.')
@@ -78,13 +79,15 @@ def _intake(form,student):
         if not old or len(old)>150: raise StudentServiceError('Nhập trường cũ.')
         kw.update(truong_cu=old)
         prev=dao.get_year(_id(form.get('ma_nam_hoc_truoc')))
-        if not prev or not prev.ngay_ket_thuc or prev.ngay_ket_thuc>=year.ngay_bat_dau: raise StudentServiceError('Năm học trước không hợp lệ.')
+        earlier = [n for n in dao.list_years() if n.ngay_ket_thuc and n.ngay_ket_thuc < year.ngay_bat_dau]
+        if not prev or not earlier or prev.ma_nam_hoc != max(earlier, key=lambda n: n.ngay_ket_thuc).ma_nam_hoc:
+            raise StudentServiceError('Chọn năm học liền trước năm tiếp nhận.')
         conduct=form.get('ket_qua_ren_luyen')
         if conduct not in ('TOT','KHA','DAT','CHUA_DAT'): raise StudentServiceError('Chọn kết quả rèn luyện năm trước.')
         average=_score(form.get('diem_tb_ca_nam'))
         if average<5 or conduct=='CHUA_DAT': raise StudentServiceError('Kết quả năm trước chưa đủ điều kiện lên khối đã chọn.')
-        dao.add(KetQuaNamHoc(ma_hs=student.ma_hs,ma_nam_hoc=prev.ma_nam_hoc,khoi_hoc=grade-1,diem_tb_ca_nam=average,ket_qua_ren_luyen=conduct,ket_qua_len_lop='DUOC_LEN_LOP'))
-    return ThongTinTiepNhan(**kw)
+        prior = dict(ma_nam_hoc=prev.ma_nam_hoc,khoi_hoc=grade-1,diem_tb_ca_nam=average,ket_qua_ren_luyen=conduct,ket_qua_len_lop='DUOC_LEN_LOP')
+    return kw, prior
 
 
 def create_student(form):
@@ -92,8 +95,23 @@ def create_student(form):
         data=_clean(form)
         if dao.find_duplicate_student(data['ho_ten'],data['ngay_sinh']): raise StudentServiceError('Hồ sơ trùng họ tên và ngày sinh.')
         s=HocSinh(**data,ngay_tiep_nhan=date.today(),trang_thai='CHO_PHAN_LOP'); dao.add(s); dao.flush()
-        s.thong_tin_tiep_nhan=_intake(form,s)
+        intake, prior = _intake_data(form)
+        s.thong_tin_tiep_nhan = ThongTinTiepNhan(**intake)
+        if prior:
+            dao.add(KetQuaNamHoc(ma_hs=s.ma_hs, **prior))
     return s
+
+
+def preview_student(form):
+    """UC03: kiểm tra và hiển thị, không thêm hay sửa bản ghi."""
+    data = _clean(form)
+    if dao.find_duplicate_student(data['ho_ten'], data['ngay_sinh']):
+        raise StudentServiceError('Hồ sơ trùng họ tên và ngày sinh.')
+    intake, prior = _intake_data(form)
+    return {'student':data, 'intake':intake, 'prior':prior,
+            'year':dao.get_year(intake['ma_nam_hoc']).ten_nam_hoc,
+            'grade':dao.get_block(intake['ma_khoi']).ten_khoi,
+            'previous_year':dao.get_year(prior['ma_nam_hoc']).ten_nam_hoc if prior else None}
 
 
 def get_student_or_error(id):
@@ -162,8 +180,35 @@ def list_classes_with_size(year=None,grade=None,on=None):
     return [dict(lop=l,nam_hoc=years.get(l.ma_nam_hoc),khoi=blocks.get(l.ma_khoi),si_so=sizes.get(l.ma_lop,0),cho_trong=max(0,rules['SI_SO_TOI_DA']-sizes.get(l.ma_lop,0))) for l in dao.list_classes(year,grade)],rules
 
 
+def roster_date(year):
+    if not year or not year.ngay_bat_dau or not year.ngay_ket_thuc:
+        raise StudentServiceError('Chưa đủ ngày năm học; hãy đối chiếu lịch.')
+    return min(max(date.today(), year.ngay_bat_dau), year.ngay_ket_thuc)
+
+
+def _capacity_for_display(on):
+    try:
+        return get_rules(on)['SI_SO_TOI_DA']
+    except StudentServiceError:
+        return None
+
+
 def get_class_detail(id):
-    l=get_class_or_error(id); return l,dao.students_in_class(id),get_rules()['SI_SO_TOI_DA']
+    l = get_class_or_error(id)
+    on = roster_date(dao.get_year(l.ma_nam_hoc))
+    return l, dao.students_in_class(id, on), _capacity_for_display(on)
+
+
+def allocation_result(year, grade, on=None):
+    y = dao.get_year(year)
+    if not y or not dao.get_block(grade):
+        raise StudentServiceError('Năm học hoặc khối không tồn tại.')
+    on = on or roster_date(y)
+    if not y.ngay_bat_dau or not y.ngay_ket_thuc or not y.ngay_bat_dau <= on <= y.ngay_ket_thuc:
+        raise StudentServiceError('Ngày xem danh sách không thuộc năm học.')
+    return {'on':on, 'year':y.ten_nam_hoc, 'grade':dao.get_block(grade).ten_khoi,
+            'rows':[{'lop':l,'students':dao.students_in_class(l.ma_lop,on)} for l in dao.list_classes(year,grade)]}
+
 
 
 def eligible_students(year,grade):
@@ -222,7 +267,8 @@ def confirm_allocation(snapshot,version,request_id,actor,pairs=None):
         for sid,lid in pairs:
             dao.add(PhanLop(ma_hs=sid,ma_lop=lid,tu_ngay=on))
             if on<=date.today(): dao.get_student(sid).trang_thai='DANG_HOC'
-        dao.add(YeuCauPhanLop(ma_yeu_cau=request_id,ma_nd=actor,noi_dung_hash=digest,so_hoc_sinh=len(pairs)))
+        dao.add(YeuCauPhanLop(ma_yeu_cau=request_id,ma_nd=actor,noi_dung_hash=digest,so_hoc_sinh=len(pairs),
+                             ma_nam_hoc=snapshot['year'],ma_khoi=snapshot['grade'],ngay_hieu_luc=on))
     return len(pairs)
 
 
@@ -237,7 +283,10 @@ def move_student(sid,lid):
         if old.tu_ngay and old.tu_ngay>=on: raise StudentServiceError('Không chuyển hai lần trong cùng ngày; cần xác nhận điều chỉnh hồ sơ.')
         if any(p.tu_ngay and p.tu_ngay>on for p in dao.placements_in_year(sid,new.ma_nam_hoc)): raise StudentServiceError('Đã có lịch phân lớp tương lai.')
         if _peak_load(new,on)>=get_rules(on)['SI_SO_TOI_DA']: raise StudentServiceError('Lớp đích đã đủ sĩ số.')
-        old.den_ngay=on-timedelta(days=1); dao.add(PhanLop(ma_hs=sid,ma_lop=lid,tu_ngay=on)); s.trang_thai='DANG_HOC'
+        if old.tu_ngay is None:
+            raise StudentServiceError('Cần đối chiếu ngày phân lớp cũ trước khi chuyển.')
+        old.ket_thuc_phan_lop(on-timedelta(days=1))
+        dao.add(PhanLop(ma_hs=sid,ma_lop=lid,tu_ngay=on)); s.trang_thai='DANG_HOC'
     return s,prev,new
 
 
@@ -261,7 +310,21 @@ def list_blocks(): return dao.list_blocks()
 def list_classes(): return dao.list_classes()
 def search_students(): return dao.search_students()
 def get_allocation_date(year): return _date_for(dao.get_year(year))
-def allocation_saved(request_id): return dao.get_request(request_id) is not None
+def allocation_saved(request_id):
+    return dao.get_request(request_id) is not None
+
+
+def allocation_status(request_id, actor):
+    from uuid import UUID
+    try:
+        require_user(actor, 'GIAO_VU')
+        request_id = str(UUID(request_id))
+    except (CommonError, ValueError, TypeError, AttributeError) as error:
+        raise StudentServiceError('Mã yêu cầu không hợp lệ hoặc không đủ quyền.') from error
+    row = dao.get_request(request_id)
+    if row and row.ma_nd == actor:
+        return {'saved':True, 'count':row.so_hoc_sinh, 'year':row.ma_nam_hoc, 'grade':row.ma_khoi, 'on':row.ngay_hieu_luc}
+    return {'saved':False, 'count':None}
 
 
 def effective_status(student,on=None):

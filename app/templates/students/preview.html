@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block page_title %}Kiểm tra hồ sơ tiếp nhận{% endblock %}
+{% block content %}
+<section class="panel">
+    <h3>HỒ SƠ HỌC SINH</h3>
+    <dl>
+        {% for key, label in [('ho_ten','Họ tên'),('gioi_tinh','Giới tính'),('ngay_sinh','Ngày sinh'),('dia_chi','Địa chỉ'),('so_dien_thoai','Số điện thoại'),('email','Email')] %}
+        <dt>{{ label }}</dt><dd>{{ preview.student[key] or '—' }}</dd>
+        {% endfor %}
+        <dt>Ngày tiếp nhận</dt><dd>{{ preview.intake.ngay_tiep_nhan }}</dd>
+        <dt>Năm học / khối</dt><dd>{{ preview.year }} / {{ preview.grade }}</dd>
+        {% if preview.intake.loai_tiep_nhan == 1 %}
+        <dt>Phương thức tuyển sinh</dt><dd>{{ preview.intake.phuong_thuc }}</dd>
+        <dt>Điểm đầu vào</dt><dd>{{ preview.intake.diem_xet_tuyen }}</dd>
+        {% else %}
+        <dt>Trường cũ</dt><dd>{{ preview.intake.truong_cu }}</dd>
+        <dt>Kết quả năm học {{ preview.previous_year }}</dt>
+        <dd>Điểm TB: {{ preview.prior.diem_tb_ca_nam }} · Rèn luyện: {{ preview.prior.ket_qua_ren_luyen }}</dd>
+        {% endif %}
+    </dl>
+    <p>Hệ thống chưa lưu hồ sơ. Kiểm tra thông tin trước khi xác nhận.</p>
+    <div class="actions">
+        <form method="post" action="{{ url_for('students.confirm_intake') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            <button class="btn btn-primary">Xác nhận tiếp nhận</button>
+        </form>
+        <form method="post" action="{{ url_for('students.cancel_intake') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn">Hủy tiếp nhận</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

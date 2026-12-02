@@ -28,7 +28,7 @@
                 <td class="row-actions">
                     <a class="btn" href="{{ url_for('classes.edit', ma_lop=r.lop.ma_lop) }}">Đổi tên</a>
                     <form method="post" action="{{ url_for('classes.delete', ma_lop=r.lop.ma_lop) }}"
-                          onsubmit="return confirm('Xóa lớp này?');">
+                          class="confirm-delete">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button class="btn btn-danger" type="submit">Xóa</button>
                     </form>

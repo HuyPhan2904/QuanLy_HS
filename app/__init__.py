@@ -13,7 +13,7 @@ def create_app(test_config=None):
     if test_config: app.config.update(test_config)
     if not app.config.get("TESTING"):
         key=app.config.get("SECRET_KEY")
-        if not isinstance(key,str) or len(key)<32 or key=="dev-only-change-this-secret-key":
+        if not isinstance(key,str) or len(key)<32 or key in ("dev-only-change-this-secret-key", "replace-this-with-a-long-random-secret"):
             raise RuntimeError("Hay thiet lap FLASK_SECRET_KEY ngau nhien toi thieu 32 ky tu trong .env hoac moi truong.")
     db.init_app(app)
     # Mot bo model duy nhat, nap truoc controller.
@@ -47,3 +47,10 @@ def register_error_handlers(app):
     def forbidden(error): return {'error':'forbidden','message':'Bạn không có quyền thực hiện thao tác này.'},403
     @app.errorhandler(500)
     def internal_server_error(error): return {'error':'internal_server_error','message':'Đã xảy ra lỗi nội bộ.'},500
+
+    from sqlalchemy.exc import SQLAlchemyError
+    @app.errorhandler(SQLAlchemyError)
+    def database_error(error):
+        db.session.rollback()
+        app.logger.error('Database error: %s', type(error).__name__)
+        return {'error':'database_error','message':'Không thể đọc hoặc lưu dữ liệu. Kiểm tra kết quả trước khi thử lại.'},503

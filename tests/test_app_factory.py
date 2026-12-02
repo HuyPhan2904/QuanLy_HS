@@ -29,9 +29,8 @@ class ApplicationFactoryTests(unittest.TestCase):
 
     def test_all_business_blueprints_are_registered(self):
         expected = {
-            "main", "auth", "students", "classes", "academics",
-            "allocation", "placements", "subjects", "assignments",
-            "gradebooks", "reports", "exports", "users",
+            "main", "auth", "students", "classes", "allocation", "placements",
+            "gradebooks", "reports", "exports", "admin",
         }
         self.assertTrue(expected.issubset(set(self.app.blueprints.keys())))
 

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block page_title %}Tra cứu kết quả phân lớp{% endblock %}
+{% block content %}
+<section class="panel">
+    <form method="get" class="inline">
+        <label>Mã yêu cầu <input class="input" name="ma_yeu_cau" required maxlength="36" value="{{ request_id }}"></label>
+        <button class="btn btn-primary">Tra cứu</button>
+    </form>
+    {% if result is not none %}
+        {% if result.saved %}<p class="alert alert-success">Yêu cầu đã lưu {{ result.count }} học sinh. Không cần xác nhận lại.</p>
+        {% if result.year and result.grade and result.on %}<a class="btn" href="{{ url_for('allocation.result',ma_nam_hoc=result.year,ma_khoi=result.grade,on=result.on.isoformat()) }}">Tải lại danh sách lớp</a>{% else %}<a class="btn" href="{{ url_for('classes.index') }}">Tải lại danh sách lớp</a>{% endif %}
+        {% else %}<p>Chưa tìm thấy biên nhận đã lưu thuộc tài khoản này. Nếu yêu cầu còn đang xử lý, kiểm tra lại trước khi tạo đề xuất mới.</p>{% endif %}
+    {% endif %}
+    <a class="btn" href="{{ url_for('allocation.index') }}">Quay lại phân lớp</a>
+</section>
+{% endblock %}

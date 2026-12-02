@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block page_title %}Danh sách lớp{% endblock %}
+{% block content %}
+<p>Năm học {{ result.year }} · Khối {{ result.grade }} · Danh sách tại ngày {{ result.on }}</p>
+{% for row in result.rows %}
+<section class="panel">
+    <h3>DANH SÁCH LỚP</h3>
+    <p>Lớp: {{ row.lop.ten_lop }} · Sĩ số: {{ row.students|length }}</p>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>STT</th><th>Họ tên</th><th>Giới tính</th><th>Năm sinh</th><th>Địa chỉ</th></tr></thead>
+        <tbody>{% for s in row.students %}<tr><td>{{ loop.index }}</td><td>{{ s.ho_ten }}</td><td>{{ s.gioi_tinh or '' }}</td><td>{{ s.ngay_sinh.year if s.ngay_sinh }}</td><td>{{ s.dia_chi or '' }}</td></tr>{% else %}<tr><td colspan="5">Chưa có học sinh.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% else %}<p>Không có lớp phù hợp.</p>{% endfor %}
+<a class="btn" href="{{ url_for('allocation.index') }}">Chọn lại điều kiện</a>
+{% endblock %}

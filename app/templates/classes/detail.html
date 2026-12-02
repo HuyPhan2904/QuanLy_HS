@@ -2,7 +2,7 @@
 {% block page_title %}Danh sách lớp {{ lop.ten_lop }}{% endblock %}
 {% block content %}
 <section class="panel">
-    <p class="note">Lớp: <b>{{ lop.ten_lop }}</b> · Sĩ số: <b>{{ students|length }}/{{ capacity }}</b></p>
+    <p class="note">Lớp: <b>{{ lop.ten_lop }}</b> · Sĩ số: <b>{{ students|length }}/{{ capacity if capacity is not none else "chưa rõ" }}</b></p>
     <table class="table">
         <thead><tr><th>STT</th><th>Họ tên</th><th>Giới tính</th><th>Năm sinh</th><th>Địa chỉ</th></tr></thead>
         <tbody>

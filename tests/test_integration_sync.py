@@ -3,16 +3,19 @@ from decimal import Decimal
 from uuid import uuid4
 import pytest
 from app.extensions import db
-from app.models import (MonHoc,KhoiMonHoc,NguoiDung,PhanLop,Lop,NamHoc,HocKy,HocSinh,ThongTinTiepNhan,LichSuKhoaBangDiem,LichSuQuyDinh,PhanCongGiangDay,CotDiem,BangDiem)
+from app.models import (MonHoc,KhoiMonHoc,NguoiDung,PhanLop,Lop,NamHoc,HocKy,HocSinh,ThongTinTiepNhan,LichSuKhoaBangDiem,QuyDinh,PhanCongGiangDay,CotDiem,BangDiem)
 from app.services import admin_service as admin,grade_service as grade,student_service as student
 from app.dao import grade_dao,student_dao
 from tests.conftest import login_as,add_columns,add_all_scores
 
 
 def test_canonical_models():
-    from app.models.mon_hoc import MonHoc as old_mon,KhoiMonHoc as old_link
-    from app.models.nguoi_dung import NguoiDung as old_user
-    assert (old_mon,old_link,old_user)==(MonHoc,KhoiMonHoc,NguoiDung)
+    from app.models.subject import MonHoc as canonical_mon, KhoiMonHoc as canonical_link
+    from app.models.user import NguoiDung as canonical_user
+    from pathlib import Path
+    assert (canonical_mon, canonical_link, canonical_user) == (MonHoc, KhoiMonHoc, NguoiDung)
+    for removed in ('mon_hoc.py', 'nguoi_dung.py'):
+        assert not (Path(__file__).resolve().parents[1] / 'app/models' / removed).exists()
 
 
 @pytest.mark.parametrize('path',['/students/','/classes/','/allocation/','/placements/move','/rules','/admin/','/gradebooks/','/reports/'])
@@ -44,9 +47,9 @@ def test_subject_year_and_semester_assignment(school):
 
 
 def test_shared_rule_history(school):
-    before=LichSuQuyDinh.query.count(); admin.cap_nhat_quy_dinh(school['admin'].ma_nd,15,20,35)
-    assert student.get_rules()['SI_SO_TOI_DA']==35 and LichSuQuyDinh.query.count()==before+1
-    assert LichSuQuyDinh.query.filter(LichSuQuyDinh.hieu_luc_den.is_(None)).count()==1
+    before=QuyDinh.query.count(); admin.cap_nhat_quy_dinh(school['admin'].ma_nd,15,20,35)
+    assert student.get_rules()['SI_SO_TOI_DA']==35 and QuyDinh.query.count()==before+1
+    assert QuyDinh.query.filter(QuyDinh.hieu_luc_den.is_(None)).count()==1
 
 
 def test_allocation_idempotency_and_stale(school):

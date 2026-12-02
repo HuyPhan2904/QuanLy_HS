@@ -1,16 +1,17 @@
 """DAO ho so, lop va lich su phan lop dung chung."""
 from datetime import date
 from app.extensions import db
+from app.dao import common_dao
 from app.models import (HocSinh, Lop, KhoiLop, NamHoc, PhanLop, Diem,
                         PhanCongGiangDay, ThongTinTiepNhan, KetQuaNamHoc, YeuCauPhanLop)
 
 
 def get_student(ma_hs): return db.session.get(HocSinh, ma_hs)
 def get_class(ma_lop): return db.session.get(Lop, ma_lop)
-def get_year(ma_nam_hoc): return db.session.get(NamHoc, ma_nam_hoc)
-def get_block(ma_khoi): return db.session.get(KhoiLop, ma_khoi)
-def list_years(): return NamHoc.query.order_by(NamHoc.ten_nam_hoc.desc()).all()
-def list_blocks(): return KhoiLop.query.order_by(KhoiLop.ten_khoi).all()
+def get_year(ma_nam_hoc): return common_dao.get_year(ma_nam_hoc)
+def get_block(ma_khoi): return common_dao.get_grade(ma_khoi)
+def list_years(): return common_dao.get_years()
+def list_blocks(): return common_dao.get_grades()
 def add(obj): db.session.add(obj)
 def delete(obj): db.session.delete(obj)
 def flush(): db.session.flush()
