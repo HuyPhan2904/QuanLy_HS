@@ -1,4 +1,3 @@
-import app.models
 from app.models.nguoi_dung import NguoiDung
 from app.models.hoc_sinh import HocSinh
 from app.models.nam_hoc import NamHoc
@@ -11,7 +10,7 @@ from app.models.cot_diem import CotDiem
 from app.models.diem import Diem
 from app.models.lich_su_diem import LichSuDiem
 from app.models.quy_dinh import QuyDinh
-
+from app.models.thong_tin_tiep_nhan import ThongTinTiepNhan
 __all__ = [
     "NguoiDung",
     "HocSinh",
@@ -28,4 +27,5 @@ __all__ = [
     "Diem",
     "LichSuDiem",
     "QuyDinh",
+    "ThongTinTiepNhan"
 ]

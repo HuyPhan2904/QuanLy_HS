@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block page_title %}Quản lý lớp học{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="toolbar">
+        <form method="get" class="inline">
+            <select class="input" name="ma_nam_hoc">
+                <option value="">Tất cả năm học</option>
+                {% for y in years %}<option value="{{ y.ma_nam_hoc }}" {{ 'selected' if sel_year == y.ma_nam_hoc }}>{{ y.ten_nam_hoc }}</option>{% endfor %}
+            </select>
+            <select class="input" name="ma_khoi">
+                <option value="">Tất cả khối</option>
+                {% for b in blocks %}<option value="{{ b.ma_khoi }}" {{ 'selected' if sel_block == b.ma_khoi }}>Khối {{ b.ten_khoi }}</option>{% endfor %}
+            </select>
+            <button class="btn" type="submit">Lọc</button>
+        </form>
+        <a class="btn btn-primary" href="{{ url_for('classes.create') }}">+ Thêm lớp</a>
+    </div>
+    <p class="note">Sĩ số tối đa: {{ rules.SI_SO_TOI_DA }}</p>
+    <table class="table">
+        <thead><tr><th>Lớp</th><th>Khối</th><th>Năm học</th><th>Sĩ số</th><th>Chỗ trống</th><th></th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+            <tr>
+                <td><a href="{{ url_for('classes.detail', ma_lop=r.lop.ma_lop) }}">{{ r.lop.ten_lop }}</a></td>
+                <td>{{ r.khoi }}</td><td>{{ r.nam_hoc }}</td>
+                <td>{{ r.si_so }}</td><td>{{ r.cho_trong }}</td>
+                <td class="row-actions">
+                    <a class="btn" href="{{ url_for('classes.edit', ma_lop=r.lop.ma_lop) }}">Đổi tên</a>
+                    <form method="post" action="{{ url_for('classes.delete', ma_lop=r.lop.ma_lop) }}"
+                          onsubmit="return confirm('Xóa lớp này?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-danger" type="submit">Xóa</button>
+                    </form>
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6">Chưa có lớp.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}

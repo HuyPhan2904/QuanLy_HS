@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block page_title %}Xem trước danh sách lớp{% endblock %}
+{% block content %}
+<section class="panel">
+    <h3>Sĩ số dự kiến</h3>
+    <ul>
+        {% for lop, n in result.load.items() %}
+            <li>{{ lop.ten_lop }}: {{ n }}/{{ result.capacity }}</li>
+        {% endfor %}
+    </ul>
+
+    <h3>Danh sách xếp dự kiến ({{ result.assigned|length }})</h3>
+    <table class="table">
+        <thead><tr><th>STT</th><th>Họ tên</th><th>Lớp</th></tr></thead>
+        <tbody>
+        {% for s, lop in result.assigned %}
+            <tr><td>{{ loop.index }}</td><td>{{ s.ho_ten }}</td><td>{{ lop.ten_lop }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    {% if result.unassigned %}
+        <div class="alert alert-warning">
+            Không đủ chỗ cho {{ result.unassigned|length }} học sinh:
+            {{ result.unassigned|map(attribute='ho_ten')|join(', ') }}.
+            Có thể xác nhận phần đã xếp rồi thêm lớp (UC13).
+        </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('allocation.confirm') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="ma_nam_hoc" value="{{ ma_nam_hoc }}">
+        <input type="hidden" name="ma_khoi" value="{{ ma_khoi }}">
+        {% for s, lop in result.assigned %}
+            <input type="hidden" name="pair" value="{{ s.ma_hs }}:{{ lop.ma_lop }}">
+        {% endfor %}
+        <div class="actions">
+            <button class="btn btn-primary" type="submit" {{ 'disabled' if not result.assigned }}>Xác nhận lưu</button>
+            <a class="btn" href="{{ url_for('allocation.index', ma_nam_hoc=ma_nam_hoc, ma_khoi=ma_khoi) }}">Hủy / chọn lại</a>
+        </div>
+    </form>
+</section>
+{% endblock %}
