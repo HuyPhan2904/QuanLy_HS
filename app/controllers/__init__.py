@@ -13,6 +13,7 @@ from app.controllers.reports_controller import reports_bp
 from app.controllers.students_controller import students_bp
 from app.controllers.subjects_controller import subjects_bp
 from app.controllers.users_controller import users_bp
+from app.controllers.admin_controller import admin_bp
 
 
 def register_blueprints(app):
@@ -31,6 +32,7 @@ def register_blueprints(app):
         reports_bp,
         exports_bp,
         users_bp,
+        admin_bp,
     )
 
     for blueprint in blueprints:
