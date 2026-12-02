@@ -1,9 +1,13 @@
 
+from flask_login import UserMixin
 from app.extensions import db
 
 
-class NguoiDung(db.Model):
+class NguoiDung(UserMixin, db.Model):
     __tablename__ = "nguoi_dung"
+
+    def get_id(self):
+        return str(self.ma_nd)
 
     ma_nd = db.Column(db.Integer, primary_key=True)
     ten_dang_nhap = db.Column(

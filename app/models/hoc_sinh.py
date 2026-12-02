@@ -1,4 +1,3 @@
-
 from app.extensions import db
 
 
@@ -12,3 +11,10 @@ class HocSinh(db.Model):
     dia_chi = db.Column(db.String(255))
     so_dien_thoai = db.Column(db.String(15))
     email = db.Column(db.String(100))
+
+    # Quan hệ một-một với thông tin tiếp nhận
+    thong_tin_tiep_nhan = db.relationship(
+        "ThongTinTiepNhan",
+        back_populates="hoc_sinh",
+        uselist=False
+    )

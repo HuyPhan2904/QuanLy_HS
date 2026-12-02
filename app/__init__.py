@@ -42,7 +42,12 @@ def create_app(test_config=None):
     login_manager.login_view = app.config["LOGIN_VIEW"]
     login_manager.login_message = app.config["LOGIN_MESSAGE"]
     login_manager.login_message_category = app.config["LOGIN_MESSAGE_CATEGORY"]
-    #login_manager.init_app(app)
+    login_manager.init_app(app)
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        from app.models import NguoiDung
+        return db.session.get(NguoiDung, int(user_id))
     csrf.init_app(app)
 
     register_blueprints(app)
