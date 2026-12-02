@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block page_title %}{{ 'Sửa hồ sơ học sinh' if student else 'Tiếp nhận học sinh' }}{% endblock %}
+{% macro val(field, default='') -%}
+    {{- form.get(field) if form else (default) -}}
+{%- endmacro %}
+{% block content %}
+{% set f = form if form else {} %}
+<section class="panel">
+    <p class="note">Quy định: tuổi từ {{ rules.TUOI_TOI_THIEU }} đến {{ rules.TUOI_TOI_DA }}.</p>
+    <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label>Họ tên *
+            <input class="input" name="ho_ten" required maxlength="100"
+                   value="{{ f.get('ho_ten', student.ho_ten if student else '') }}">
+        </label>
+        <label>Giới tính *
+            {% set g = f.get('gioi_tinh', student.gioi_tinh if student else '') %}
+            <select class="input" name="gioi_tinh" required>
+                <option value="">-- Chọn --</option>
+                {% for item in genders %}
+                    <option value="{{ item }}" {{ 'selected' if g == item }}>{{ item }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Ngày sinh *
+            <input class="input" type="date" name="ngay_sinh" required
+                   value="{{ f.get('ngay_sinh', student.ngay_sinh.isoformat() if student and student.ngay_sinh else '') }}">
+        </label>
+        <label>Địa chỉ *
+            <input class="input" name="dia_chi" required maxlength="255"
+                   value="{{ f.get('dia_chi', student.dia_chi if student else '') }}">
+        </label>
+        <label>Số điện thoại
+            <input class="input" name="so_dien_thoai" maxlength="15"
+                   value="{{ f.get('so_dien_thoai', (student.so_dien_thoai or '') if student else '') }}">
+        </label>
+        <label>Email
+            <input class="input" type="email" name="email" maxlength="100"
+                   value="{{ f.get('email', (student.email or '') if student else '') }}">
+        </label>
+
+        <div class="actions form-wide">
+            <button class="btn btn-primary" type="submit">Lưu</button>
+            <a class="btn" href="{{ url_for('students.index') }}">Hủy</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

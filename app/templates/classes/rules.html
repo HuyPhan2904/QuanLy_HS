@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block page_title %}Thay đổi quy định{% endblock %}
+{% block content %}
+<section class="panel">
+    <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for key, label in labels.items() %}
+        <label>{{ label }}
+            <input class="input" type="number" min="1" name="{{ key }}" required value="{{ rules[key] }}">
+        </label>
+        {% endfor %}
+        <p class="note form-wide">Giảm sĩ số tối đa không xóa danh sách lớp đã lưu, chỉ chặn xếp thêm vào lớp đã đủ.</p>
+        <div class="actions form-wide">
+            <button class="btn btn-primary" type="submit">Lưu quy định</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

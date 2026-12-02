@@ -1,21 +1,11 @@
-<!doctype html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Hệ thống quản lý học sinh</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-</head>
-<body>
-    <main class="container">
-        <section class="panel">
-            <p class="eyebrow">GIAI ĐOẠN 1 · FOUNDATION</p>
-            <h1>Hệ thống quản lý học sinh</h1>
-            <p class="lead">Flask Application Factory đã khởi tạo thành công.</p>
-            <div class="status"><span></span> Ứng dụng đang hoạt động</div>
-            <p class="note">Đây là trang kiểm tra nền móng. Các chức năng học sinh, phân lớp, bảng điểm và báo cáo sẽ được triển khai theo từng module Python ở các giai đoạn tiếp theo.</p>
-            <a class="link" href="{{ url_for('main.health_check') }}">Kiểm tra health endpoint</a>
-        </section>
-    </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block page_title %}Tổng quan{% endblock %}
+{% block content %}
+<section class="panel">
+    <p class="eyebrow">HỆ THỐNG QUẢN LÝ HỌC SINH</p>
+    <h1>Xin chào</h1>
+    <p class="lead">Chọn chức năng ở menu bên trái để bắt đầu.</p>
+    <div class="status"><span></span> Ứng dụng đang hoạt động</div>
+    <a class="link" href="{{ url_for('main.health_check') }}">Kiểm tra health endpoint</a>
+</section>
+{% endblock %}

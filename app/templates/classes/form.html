@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block page_title %}{{ 'Đổi tên lớp' if lop else 'Thêm lớp' }}{% endblock %}
+{% block content %}
+{% set f = form if form else {} %}
+<section class="panel">
+    <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Tên lớp *
+            <input class="input" name="ten_lop" required maxlength="30"
+                   value="{{ f.get('ten_lop', lop.ten_lop if lop else '') }}">
+        </label>
+        {% if not lop %}
+        <label>Khối *
+            <select class="input" name="ma_khoi" required>
+                <option value="">-- Chọn --</option>
+                {% for b in blocks %}<option value="{{ b.ma_khoi }}" {{ 'selected' if f.get('ma_khoi')|string == b.ma_khoi|string }}>Khối {{ b.ten_khoi }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Năm học *
+            <select class="input" name="ma_nam_hoc" required>
+                <option value="">-- Chọn --</option>
+                {% for y in years %}<option value="{{ y.ma_nam_hoc }}" {{ 'selected' if f.get('ma_nam_hoc')|string == y.ma_nam_hoc|string }}>{{ y.ten_nam_hoc }}</option>{% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        <div class="actions form-wide">
+            <button class="btn btn-primary" type="submit">Lưu</button>
+            <a class="btn" href="{{ url_for('classes.index') }}">Hủy</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block page_title %}Danh sách lớp {{ lop.ten_lop }}{% endblock %}
+{% block content %}
+<section class="panel">
+    <p class="note">Lớp: <b>{{ lop.ten_lop }}</b> · Sĩ số: <b>{{ students|length }}/{{ capacity }}</b></p>
+    <table class="table">
+        <thead><tr><th>STT</th><th>Họ tên</th><th>Giới tính</th><th>Năm sinh</th><th>Địa chỉ</th></tr></thead>
+        <tbody>
+        {% for s in students %}
+            <tr>
+                <td>{{ loop.index }}</td><td>{{ s.ho_ten }}</td><td>{{ s.gioi_tinh }}</td>
+                <td>{{ s.ngay_sinh.year if s.ngay_sinh }}</td><td>{{ s.dia_chi }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5">Lớp chưa có học sinh.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <div class="actions"><a class="btn" href="{{ url_for('classes.index') }}">Quay lại</a></div>
+</section>
+{% endblock %}

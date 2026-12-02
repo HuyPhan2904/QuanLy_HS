@@ -1,1 +1,54 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Báo cáo môn học</title><link rel="stylesheet" href="{{ url_for('static', filename='css/grades.css') }}"></head><body><main class="wrap"><header><h1>Báo cáo tổng kết môn học</h1><p><a href="{{ url_for('gradebooks.entry_page') }}">Quay lại nhập điểm</a> · <a href="{{ url_for('auth.logout') }}">Đăng xuất</a></p></header><section class="panel"><div class="filters"><label>Lớp - Môn học<select id="assignment"></select></label><label>Học kỳ<select id="semester"></select></label><button id="loadReport">Xem báo cáo</button></div><div id="summary" class="summary"></div><div class="table-box"><table id="reportTable"><thead><tr><th>Mã HS</th><th>Họ tên</th><th>Điểm trung bình</th><th>Tình trạng</th></tr></thead><tbody></tbody></table></div><div class="actions"><a id="excelLink" class="button" href="#">Xuất Excel</a>{% if current_user.vai_tro == 'ADMIN' %}<button id="lockButton">Khóa / Mở khóa bảng điểm</button>{% endif %}</div><p id="message" class="message"></p></section></main><script src="{{ url_for('static', filename='js/reports.js') }}"></script></body></html>
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>UC08 - Báo cáo tổng kết môn học</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css') }}">
+</head>
+<body>
+<main class="page">
+  <header class="page-header">
+    <div>
+      <h1>Báo cáo tổng kết môn học</h1>
+      <p>So sánh kết quả giữa các lớp theo năm học, học kỳ và môn học.</p>
+    </div>
+    <nav><a href="{{ url_for('main.home') }}">Trang chủ</a> · <a href="{{ url_for('auth.logout') }}">Đăng xuất</a></nav>
+  </header>
+
+  <section class="panel">
+    <h2>Điều kiện báo cáo</h2>
+    <div class="filters">
+      <label>Năm học<select id="yearSelect"><option value="">-- Chọn năm học --</option></select></label>
+      <label>Học kỳ<select id="semesterSelect" disabled><option value="">-- Chọn học kỳ --</option></select></label>
+      <label>Môn học<select id="subjectSelect"><option value="">-- Chọn môn học --</option></select></label>
+      <button id="runReport">Xem báo cáo</button>
+    </div>
+    <p id="message" class="message" role="status"></p>
+    <p id="reportDate" class="muted"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Kết quả theo lớp</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>STT</th><th>Lớp</th><th>Sĩ số</th><th>Số đạt</th>
+          <th>Tỷ lệ đạt</th><th>Thiếu điểm</th><th>Ghi chú / trạng thái</th><th>UC17</th>
+        </tr></thead>
+        <tbody id="reportBody"><tr><td colspan="8" class="empty">Chọn điều kiện và nhấn Xem báo cáo.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Biểu đồ tỷ lệ đạt theo lớp</h2>
+    <p class="muted">Chỉ các lớp đủ điểm và có sĩ số lớn hơn 0 mới có cột tỷ lệ.</p>
+    <div class="chart-wrap"><canvas id="passChart"></canvas></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+</body>
+</html>
