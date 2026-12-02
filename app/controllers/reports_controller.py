@@ -1,59 +1,94 @@
-"""UC08 - bao cao tong ket mon hoc; UC17 - quan ly trang thai bang diem."""
-from flask import Blueprint, jsonify, render_template, request
+"""UC08: báo cáo tổng kết môn học; UC17: khóa/mở khóa bảng điểm."""
+from flask import Blueprint, jsonify, render_template, request, abort
 from flask_login import current_user, login_required
 from app.services import grade_service
 
 reports_bp = Blueprint('reports', __name__, url_prefix='/reports')
 
 
-def _admin_required():
-    return current_user.is_authenticated and current_user.vai_tro == 'ADMIN'
+def _require_admin():
+    if not current_user.is_authenticated or current_user.vai_tro != 'ADMIN':
+        abort(403)
 
 
 @reports_bp.get('/')
 @login_required
 def index():
+    _require_admin()
     return render_template('reports/index.html')
 
 
 @reports_bp.get('/api/options')
 @login_required
-def options():
-    from app.dao import grade_dao
-    assignments = grade_dao.get_all_assignments() if _admin_required() else grade_dao.get_teacher_assignments(current_user.ma_nd)
-    semesters = grade_dao.get_semesters()
-    return jsonify({'assignments': [{'id': a.ma_phan_cong, 'label': f'{l.ten_lop} - {m.ten_mon}'} for a,l,m in assignments],
-                    'semesters': [{'id': h.ma_hk, 'label': f'{n.ten_nam_hoc} - {h.ten_hk}'} for h,n in semesters]})
+def report_options():
+    _require_admin()
+    data = grade_service.get_report_options()
+    return jsonify({
+        'years': [{'id': x.ma_nam_hoc, 'name': x.ten_nam_hoc} for x in data['years']],
+        'subjects': [{'id': x.ma_mon, 'name': x.ten_mon} for x in data['subjects']],
+    })
+
+
+@reports_bp.get('/api/semesters')
+@login_required
+def report_semesters():
+    _require_admin()
+    year_id = request.args.get('ma_nam_hoc', type=int)
+    if not year_id:
+        return jsonify({'success': False, 'message': 'Vui lòng chọn năm học.'}), 400
+    rows = grade_service.get_report_semesters(year_id)
+    return jsonify({'semesters': [{'id': x.ma_hk, 'name': x.ten_hk} for x in rows]})
 
 
 @reports_bp.get('/api/data')
 @login_required
 def report_data():
-    from app.dao import grade_dao
+    _require_admin()
     try:
-        assignment_id = request.args.get('ma_phan_cong', type=int)
-        semester_id = request.args.get('ma_hk', type=int)
-        data = grade_service.get_gradebook_data(assignment_id, semester_id, current_user.ma_nd, admin=_admin_required())
-        if not data['gradebook']: return jsonify({'success': False, 'message': 'Chưa có bảng điểm cho lựa chọn này.'}), 404
-        report = grade_service.get_report(data['gradebook'].ma_bang_diem)
-        return jsonify({'success': True, 'gradebook_id': data['gradebook'].ma_bang_diem,
-            'class_name': data['class'].ten_lop, 'subject_name': data['subject'].ten_mon,
-            'semester': data['semester'].ten_hk, 'school_year': data['school_year'].ten_nam_hoc,
-            'total': report['total'], 'complete': report['complete'], 'incomplete': report['incomplete'],
-            'passed': report['passed'], 'not_passed': report['not_passed'],
-            'rows': [{'student_id': r['student'].ma_hs, 'student_name': r['student'].ho_ten,
-                      'average': str(r['average']) if r['average'] is not None else None,
-                      'complete': r['complete']} for r in report['rows']],
-            'save_status': data['gradebook'].trang_thai_luu, 'lock_status': data['gradebook'].trang_thai_khoa})
-    except Exception as e: return jsonify({'success': False, 'message': str(e)}), 400
+        data = grade_service.get_class_report(
+            request.args.get('ma_nam_hoc', type=int),
+            request.args.get('ma_hk', type=int),
+            request.args.get('ma_mon', type=int),
+        )
+        return jsonify({
+            'success': True,
+            'report_date': data['report_date'].isoformat(),
+            'total_classes': data['total_classes'],
+            'rows': [{
+                'class_id': row['class_id'],
+                'class_name': row['class_name'],
+                'headcount': row['headcount'],
+                'achieved': row['achieved'],
+                'missing': row['missing'],
+                'rate': str(row['rate']) if row['rate'] is not None else None,
+                'notes': row['notes'],
+                'status': row['status'],
+                'gradebook_id': row['gradebook_id'],
+                'save_status': row['save_status'],
+                'lock_status': row['lock_status'],
+            } for row in data['rows']],
+        })
+    except Exception as error:
+        return jsonify({'success': False, 'message': str(error)}), 400
 
 
 @reports_bp.post('/api/lock')
 @login_required
 def lock_gradebook():
-    if not _admin_required(): return jsonify({'success': False, 'message': 'Chỉ ADMIN được khóa/mở khóa.'}), 403
-    data = request.get_json(silent=True) or {}
+    _require_admin()
+    payload = request.get_json(silent=True) or {}
     try:
-        row = grade_service.change_lock_status(int(data['ma_bang_diem']), current_user.ma_nd, bool(data.get('lock', True)))
-        return jsonify({'success': True, 'lock_status': row.trang_thai_khoa, 'message': 'Đã cập nhật trạng thái bảng điểm.'})
-    except Exception as e: return jsonify({'success': False, 'message': str(e)}), 400
+        gradebook_id = int(payload.get('ma_bang_diem'))
+        lock = payload.get('lock')
+        if not isinstance(lock, bool):
+            raise ValueError('Trạng thái khóa/mở khóa không hợp lệ.')
+        row = grade_service.change_lock_status(gradebook_id, current_user.ma_nd, lock)
+        return jsonify({
+            'success': True,
+            'lock_status': row.trang_thai_khoa,
+            'actor_id': row.ma_nd_cap_nhat_trang_thai,
+            'changed_at': row.thoi_diem_cap_nhat_trang_thai.isoformat(sep=' ', timespec='seconds'),
+            'message': 'Đã khóa bảng điểm.' if lock else 'Đã mở khóa bảng điểm.',
+        })
+    except Exception as error:
+        return jsonify({'success': False, 'message': str(error)}), 400
