@@ -29,16 +29,16 @@ def env():
 
 def render(env, page, **context):
     return env.get_template('admin/' + page + '.html').render(
-        admin_shell='admin/_shell.html', page_title='Kiểm thử',
+        page_title='Kiểm thử',
         request=SimpleNamespace(endpoint='admin.' + page),
-        current_user=SimpleNamespace(ho_ten='Quản trị viên'),
+        current_user=SimpleNamespace(ho_ten='Quản trị viên', is_authenticated=True, is_active=True, has_role=lambda role: role=='ADMIN'),
         reports_available=True, home_available=True, logout_available=True,
         role_labels={'GIAO_VIEN': 'Giáo viên'}, status_labels={'HOAT_DONG': 'Hoạt động'},
         **context)
 
 
 def test_index(env):
-    assert 'Model môn học' in render(env, 'index', models_ready=False)
+    assert 'Trang quản trị' in render(env, 'index') and 'admin.subjects' in render(env, 'index')
 
 
 @pytest.mark.parametrize('catalog', [None, CATALOG])
@@ -63,7 +63,27 @@ def test_preview(env, preview):
     html = render(env, 'subject_preview', preview=preview, token='signed-preview',
                   year=1, catalog=CATALOG)
     assert html.count('value="signed-preview"') == 2
-    assert html.count('value="csrf-test"') == 2
+    # Xac nhan/huy va dang xuat POST deu phai co CSRF. Kiem tra tung form,
+    # khong phu thuoc tong so token tren toan trang.
+    from html.parser import HTMLParser
+    class FormParser(HTMLParser):
+        def __init__(self):
+            super().__init__(); self.forms=[]; self.current=None
+        def handle_starttag(self,tag,attrs):
+            attrs=dict(attrs)
+            if tag=='form':
+                self.current={'action':attrs.get('action',''),'method':attrs.get('method','get').lower(),'inputs':{}}
+                self.forms.append(self.current)
+            elif tag=='input' and self.current is not None:
+                self.current['inputs'][attrs.get('name')]=attrs.get('value')
+        def handle_endtag(self,tag):
+            if tag=='form': self.current=None
+    parser=FormParser(); parser.feed(html)
+    for endpoint in ('admin.subject_confirm','admin.subject_cancel','auth.logout'):
+        forms=[f for f in parser.forms if f['action']=='/'+endpoint]
+        assert len(forms)==1 and forms[0]['method']=='post'
+        assert forms[0]['inputs'].get('csrf_token')=='csrf-test'
+        if endpoint!='auth.logout': assert forms[0]['inputs'].get('preview_token')=='signed-preview' 
 
 
 def test_users(env):

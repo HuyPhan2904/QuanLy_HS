@@ -1,4 +1,4 @@
-{% extends admin_shell %}
+{% extends 'base.html' %}
 {% block title %}{{ page_title }} · QLHS{% endblock %}
 {% block page_title %}{{ page_title }}{% endblock %}
 {% block head %}
@@ -7,16 +7,6 @@
 {% endblock %}
 {% block content %}
 <div class="admin-area">
-    <nav class="admin-nav" aria-label="Quản trị">
-        <a href="{{ url_for('admin.index') }}" class="{{ 'current' if request.endpoint == 'admin.index' else '' }}">Tổng quan</a>
-        <a href="{{ url_for('admin.subjects') }}" class="{{ 'current' if (request.endpoint or '').startswith('admin.subject') else '' }}">Môn học</a>
-        <a href="{{ url_for('admin.users') }}" class="{{ 'current' if (request.endpoint or '').startswith('admin.user') else '' }}">Tài khoản</a>
-        <a href="{{ url_for('admin.assignments') }}" class="{{ 'current' if (request.endpoint or '').startswith('admin.assignment') else '' }}">Phân công</a>
-        <a href="{{ url_for('admin.rules') }}" class="{{ 'current' if (request.endpoint or '').startswith('admin.rules') else '' }}">Quy định</a>
-        {% if reports_available %}<a href="{{ url_for('reports.index') }}">Báo cáo / khóa điểm</a>{% endif %}
-        {% if home_available %}<a href="{{ url_for('main.home') }}">Trang chủ</a>{% endif %}
-        {% if logout_available %}<a href="{{ url_for('auth.logout') }}">Đăng xuất</a>{% endif %}
-    </nav>
     {% block admin_content %}{% endblock %}
 </div>
 {% endblock %}

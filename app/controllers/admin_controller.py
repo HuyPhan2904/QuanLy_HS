@@ -9,9 +9,9 @@ from hmac import compare_digest
 
 from flask import (Blueprint, abort, current_app, flash, redirect,
                    render_template, request, session, url_for)
-from flask_login import current_user, login_required
+from flask_login import current_user
+from app.services.access import require_roles
 from itsdangerous import BadData, URLSafeTimedSerializer
-from jinja2 import TemplateNotFound
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
@@ -20,8 +20,6 @@ admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 PREVIEW_MAX_AGE = 600
 PREVIEW_SESSION_KEY = 'admin_preview_digest'
 PREVIEW_SALT = 'quanly-hs-admin-uc10-v1'
-BASE_ENDPOINTS = ('main.home', 'students.index', 'classes.index',
-                  'allocation.index', 'placements.move', 'academics.rules')
 ROLE_LABELS = {'ADMIN': 'Quản trị viên', 'GIAO_VIEN': 'Giáo viên',
                'GIAO_VU': 'Nhân viên nhà trường'}
 STATUS_LABELS = {'HOAT_DONG': 'Hoạt động', 'TAM_KHOA': 'Tạm khóa',
@@ -37,34 +35,13 @@ class AdminPageError(Exception):
         self.code = code
 
 
-def _models_ready():
-    # main dang co model cu va model moi trung ten bang. Chi kiem tra
-    # contract da dang ky, khong import model moi de tranh trung metadata.
-    from app import models
-    return (hasattr(models.MonHoc, 'ten_mon_chuan')
-            and hasattr(models.KhoiMonHoc, 'ma_nam_hoc')
-            and hasattr(models.KhoiMonHoc, 'phien_ban')
-            and hasattr(models.NguoiDung, 'has_role')
-            and hasattr(models.NguoiDung, 'trang_thai'))
-
-
 @admin_bp.before_request
-@login_required
+@require_roles('ADMIN')
 def require_admin():
-    # Kiem tra co ban o Controller; Service doc lai quyen khi xu ly.
-    has_role = getattr(current_user, 'has_role', None)
-    is_admin = (has_role('ADMIN') if callable(has_role)
-                else getattr(current_user, 'vai_tro', None) == 'ADMIN')
-    if not current_user.is_active or not is_admin:
-        abort(403)
+    pass
 
 
 def _call(name, *args, **kwargs):
-    # Nap Service sau khi model chinh thuc da duoc nhom dong bo.
-    if not _models_ready():
-        raise AdminPageError('Model môn học và tài khoản chưa được đồng bộ. '
-                             'Hãy liên hệ người phụ trách database.', 503,
-                             'MODELS_NOT_READY')
     from app.services import admin_service
     try:
         return getattr(admin_service, name)(current_user.ma_nd, *args, **kwargs)
@@ -78,21 +55,8 @@ def _page(template, **context):
 
 @admin_bp.context_processor
 def admin_context():
-    # base.html tren main co mot so url_for den Blueprint chua co route.
-    # Dung base chung ngay khi cac endpoint do da san sang, khong sua file cua nguoi 1.
-    endpoints = current_app.view_functions
-    shell = 'admin/_shell.html'
-    if all(endpoint in endpoints for endpoint in BASE_ENDPOINTS):
-        try:
-            current_app.jinja_env.get_template('base.html')
-            shell = 'base.html'
-        except TemplateNotFound:
-            pass
-    return {'admin_shell': shell, 'role_labels': ROLE_LABELS,
-            'status_labels': STATUS_LABELS,
-            'reports_available': 'reports.index' in endpoints,
-            'logout_available': 'auth.logout' in endpoints,
-            'home_available': 'main.home' in endpoints}
+    return {'role_labels': ROLE_LABELS, 'status_labels': STATUS_LABELS,
+            'reports_available': 'reports.index' in current_app.view_functions}
 
 
 @admin_bp.errorhandler(AdminPageError)
@@ -169,8 +133,7 @@ def _read_preview(token):
 
 @admin_bp.get('/')
 def index():
-    return _page('index.html', page_title='Quản trị hệ thống',
-                 models_ready=_models_ready())
+    return _page('index.html', page_title='Quản trị hệ thống')
 
 
 # UC10 - Danh muc, tim kiem va xem truoc/xac nhan.
@@ -300,12 +263,12 @@ def assignment_create():
     return redirect(url_for('admin.assignments'))
 
 
-# UC09 - Service mac dinh chan cap nhat key-value thieu lich su hieu luc.
+# UC09 - Dùng nguồn quy định có lịch sử hiệu lực.
 @admin_bp.get('/rules')
 def rules():
     values = _call('lay_quy_dinh')
     return _page('rules.html', page_title='Thay đổi quy định', values=values,
-                 allow_update=current_app.config.get('ADMIN_ALLOW_LEGACY_RULE_UPDATE') is True)
+                 allow_update=True)
 
 
 @admin_bp.post('/rules')
@@ -321,3 +284,12 @@ def rules_update():
 def prevent_admin_cache(response):
     response.headers['Cache-Control'] = 'no-store'
     return response
+
+
+@admin_bp.route('/years',methods=['GET','POST'])
+def years():
+    if request.method=='POST':
+        _call('thiet_lap_nam_hoc',request.form)
+        flash('Đã thiết lập năm học.','success')
+        return redirect(url_for('admin.years'))
+    return _page('years.html',page_title='Thiết lập năm học',rows=_call('lay_thiet_lap_nam_hoc'))

@@ -12,17 +12,18 @@ def entry(student, col, value):
 
 def test_add_and_edit_score_create_history(school):
     cols=add_columns(school); bid=school["book"].ma_bang_diem; tid=school["teacher"].ma_nd; st=school["students"][0]
-    svc.save_scores(bid,tid,[entry(st,cols[0],"6.0")]); svc.save_scores(bid,tid,[entry(st,cols[0],"9.25")])
+    # BR-05: 9.25 khong con hop le; 9.2 la diem hop le de test lich su.
+    svc.save_scores(bid,tid,[entry(st,cols[0],"6.0")]); svc.save_scores(bid,tid,[entry(st,cols[0],"9.2")])
     assert Diem.query.count()==1 and LichSuDiem.query.count()==2
     history=LichSuDiem.query.order_by(LichSuDiem.ma_lich_su.desc()).first()
-    assert history.diem_cu==Decimal("6.00") and history.diem_moi==Decimal("9.25")
+    assert history.diem_cu==Decimal("6.00") and history.diem_moi==Decimal("9.20")
 
 def test_blank_score_is_not_saved_as_zero(school):
     cols=add_columns(school)
     svc.save_scores(school["book"].ma_bang_diem,school["teacher"].ma_nd,[entry(school["students"][0],cols[0]," ")])
     assert Diem.query.count()==0
 
-@pytest.mark.parametrize("bad",[-1,10.01,"abc","NaN","1.234",True])
+@pytest.mark.parametrize("bad",[-1,10.01,"abc","NaN","1.234",True,"9.25"])
 def test_invalid_score_rolls_back_all_entries(school,bad):
     cols=add_columns(school); students=school["students"]
     with pytest.raises(GradeValidationError):

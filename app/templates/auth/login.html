@@ -1,1 +1,13 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Đăng nhập</title><link rel="stylesheet" href="{{ url_for('static', filename='css/grades.css') }}"></head><body><main class="wrap narrow"><h1>Đăng nhập</h1>{% for category, message in get_flashed_messages(with_categories=true) %}<p class="message">{{ message }}</p>{% endfor %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Tên đăng nhập</label><input name="ten_dang_nhap" required><label>Mật khẩu</label><input name="mat_khau" type="password" required><button>Đăng nhập</button></form></main></body></html>
+{% extends 'base.html' %}
+{% block title %}Đăng nhập · QLHS{% endblock %}
+{% block page_title %}Đăng nhập{% endblock %}
+{% block content %}
+<section class="panel">
+    <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Tên đăng nhập <input class="input" name="ten_dang_nhap" maxlength="50" required autocomplete="username"></label>
+        <label>Mật khẩu <input class="input" name="mat_khau" type="password" required autocomplete="current-password"></label>
+        <div class="actions form-wide"><button class="btn btn-primary">Đăng nhập</button></div>
+    </form>
+</section>
+{% endblock %}

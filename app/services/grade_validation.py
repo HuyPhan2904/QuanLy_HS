@@ -8,7 +8,7 @@ from decimal import Decimal, InvalidOperation
 
 MIN_GRADE = Decimal("0")
 MAX_GRADE = Decimal("10")
-MAX_DECIMAL_PLACES = 2
+MAX_DECIMAL_PLACES = 1
 
 
 class GradeValidationError(ValueError):
@@ -58,7 +58,7 @@ def validate_grade_score(value, allow_empty=True):
     decimal_places = max(0, -score.as_tuple().exponent)
     if decimal_places > MAX_DECIMAL_PLACES:
         raise GradeValidationError(
-            "Điểm chỉ được có tối đa 2 chữ số thập phân."
+            "Điểm chỉ được có tối đa 1 chữ số thập phân."
         )
 
     return score

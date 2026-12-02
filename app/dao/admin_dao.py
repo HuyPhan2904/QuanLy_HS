@@ -9,7 +9,6 @@ from app.models.hoc_ky import HocKy
 from app.models.phan_cong_giang_day import PhanCongGiangDay
 from app.models.bang_diem import BangDiem
 from app.models.cot_diem import CotDiem
-from app.models.quy_dinh import QuyDinh
 
 
 # UC10 - Kho mon hoc va kho mon-khoi.
@@ -160,8 +159,8 @@ def lay_hoc_ky(ma_hk):
     return db.session.get(HocKy, ma_hk)
 
 
-def lay_phan_cong(ma_lop, ma_mon):
-    return PhanCongGiangDay.query.filter_by(ma_lop=ma_lop, ma_mon=ma_mon).first()
+def lay_phan_cong(ma_lop, ma_mon, ma_hk):
+    return PhanCongGiangDay.query.filter_by(ma_lop=ma_lop, ma_mon=ma_mon, ma_hk=ma_hk).first()
 
 
 def lay_danh_sach_phan_cong(ma_nam_hoc=None):
@@ -171,8 +170,8 @@ def lay_danh_sach_phan_cong(ma_nam_hoc=None):
     return query.order_by(PhanCongGiangDay.ma_phan_cong).all()
 
 
-def them_phan_cong(ma_nd, ma_lop, ma_mon):
-    row = PhanCongGiangDay(ma_nd=ma_nd, ma_lop=ma_lop, ma_mon=ma_mon)
+def them_phan_cong(ma_nd, ma_lop, ma_mon, ma_hk, ma_ap_dung):
+    row = PhanCongGiangDay(ma_nd=ma_nd, ma_lop=ma_lop, ma_mon=ma_mon, ma_hk=ma_hk, ma_ap_dung=ma_ap_dung)
     db.session.add(row)
     db.session.flush()
     return row
@@ -183,29 +182,8 @@ def lay_bang_diem(ma_phan_cong, ma_hk):
 
 
 def tao_bang_diem_mac_dinh(ma_phan_cong, ma_hk):
-    row = BangDiem(ma_phan_cong=ma_phan_cong, ma_hk=ma_hk,
-                   trang_thai_luu='TAM', trang_thai_khoa='MO')
-    db.session.add(row)
-    db.session.flush()
-    for loai, he_so in [('15P', 1), ('1T', 2), ('THI', 3)]:
-        db.session.add(CotDiem(ma_bang_diem=row.ma_bang_diem,
-                               loai_diem=loai, lan_thu=1, he_so=he_so))
-    return row
-
-
-# UC09 - Schema quy dinh key-value hien tai (chua co lich su hieu luc).
-def lay_quy_dinh():
-    return QuyDinh.query.order_by(QuyDinh.ten_quy_dinh).all()
-
-
-def luu_quy_dinh(ten, gia_tri):
-    row = db.session.get(QuyDinh, ten)
-    if row is None:
-        row = QuyDinh(ten_quy_dinh=ten, gia_tri=str(gia_tri))
-        db.session.add(row)
-    else:
-        row.gia_tri = str(gia_tri)
-    return row
+    from app.dao.grade_dao import create_default_gradebook
+    return create_default_gradebook(ma_phan_cong, ma_hk)
 
 
 def save_changes():

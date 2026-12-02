@@ -2,21 +2,12 @@
 
 Service duoc thay bang mock de kiem tra dung hop dong va quyen/CSRF.
 """
-import importlib.util
-from pathlib import Path
 import re
 
 import pytest
-from flask import Flask
-from flask_login import LoginManager, UserMixin
-from flask_wtf.csrf import CSRFProtect
+from flask_login import UserMixin
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location(
-    'admin_controller_under_test', ROOT / 'app/controllers/admin_controller.py')
-controller = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(controller)
-
+from app.controllers import admin_controller as controller
 
 class Account(UserMixin):
     def __init__(self, ma_nd, role, active=True):
@@ -37,14 +28,12 @@ class Account(UserMixin):
 
 
 @pytest.fixture
-def context(monkeypatch):
-    app = Flask(__name__, template_folder=str(ROOT / 'app/templates'))
-    app.config.update(TESTING=True, SECRET_KEY='test-only', WTF_CSRF_ENABLED=True)
-    login = LoginManager(app)
-    CSRFProtect(app)
+def context(monkeypatch, app):
+    app.config.update(WTF_CSRF_ENABLED=True)
+    from app.extensions import login_manager as login
     users = {1: Account(1, 'ADMIN'), 2: Account(2, 'GIAO_VIEN'),
              3: Account(3, 'ADMIN'), 4: Account(4, 'ADMIN', False)}
-    login.user_loader(lambda uid: users.get(int(uid)))
+    monkeypatch.setattr(login, '_user_callback', lambda uid: users.get(int(uid)))
     calls = []
     years = [{'ma_nam_hoc': 1, 'ten_nam_hoc': '2026–2027'}]
     preview = {'nghiep_vu': 'THEM_MON', 'ma_nam_hoc': 1, 'ma_khoi': 10,
@@ -65,9 +54,7 @@ def context(monkeypatch):
         if name == 'xac_nhan_them_mon':
             return {'message': 'Đã thêm môn.'}
         raise AssertionError(name)
-    monkeypatch.setattr(controller, '_models_ready', lambda: True)
     monkeypatch.setattr(controller, '_call', call)
-    app.register_blueprint(controller.admin_bp)
     return app.test_client(), calls, preview
 
 
@@ -94,7 +81,7 @@ def preview_page(client):
 
 def test_anonymous_and_non_admin(context):
     client, calls, _ = context
-    assert client.get('/admin/').status_code == 401
+    assert client.get('/admin/').status_code == 302
     sign_in(client, 2)
     assert client.get('/admin/subjects').status_code == 403
     sign_in(client, 4)

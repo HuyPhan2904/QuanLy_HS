@@ -4,9 +4,6 @@
     <p class="admin-kicker">HỆ THỐNG QUẢN LÝ HỌC SINH</p>
     <h1>Trang quản trị</h1>
     <p>Xin chào, {{ current_user.ho_ten }}. Chọn nghiệp vụ cần thực hiện.</p>
-    {% if not models_ready %}
-    <div class="admin-alert admin-alert-warning" role="alert">Model môn học và tài khoản trên project chưa được đồng bộ với DAO/Service Người 3. Các nghiệp vụ mới sẽ được chặn cho đến khi nhóm hoàn thành tích hợp.</div>
-    {% endif %}
     <div class="admin-cards">
         <a href="{{ url_for('admin.subjects') }}"><strong>UC10 · Quản lý môn học</strong><span>Thêm, áp dụng lại, đổi tên, gỡ và tìm kiếm môn theo khối, năm học.</span></a>
         <a href="{{ url_for('admin.users') }}"><strong>UC14–UC15 · Tài khoản</strong><span>Tạo tài khoản, quản lý vai trò và trạng thái.</span></a>

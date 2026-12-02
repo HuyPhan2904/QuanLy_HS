@@ -1,17 +1,12 @@
 """Model tai khoan, vai tro va trang thai tai khoan (UC01, UC02, UC14, UC15)."""
 
-from enum import Enum
+from app.models.enums import TrangThaiTaiKhoan
 
 from flask_login import UserMixin, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
 
-
-class TrangThaiTaiKhoan(str, Enum):
-    HOAT_DONG = "HOAT_DONG"
-    TAM_KHOA = "TAM_KHOA"
-    DA_KHOA = "DA_KHOA"
 
 
 # Bang lien ket N-N; giu ma_nd de tuong thich khoa ngoai hien tai.
@@ -40,6 +35,10 @@ class VaiTro(db.Model):
 
 class NguoiDung(UserMixin, db.Model):
     __tablename__ = "nguoi_dung"
+    phan_cong_giang_day = db.relationship('PhanCongGiangDay', back_populates='giao_vien')
+    diem_da_nhap = db.relationship('Diem', back_populates='nguoi_nhap')
+    quy_dinh_da_cap_nhat = db.relationship('QuyDinh', back_populates='nguoi_cap_nhat')
+    bang_diem_da_cap_nhat = db.relationship('BangDiem', back_populates='nguoi_cap_nhat')
 
     ma_nd = db.Column(db.Integer, primary_key=True)
     ten_dang_nhap = db.Column(db.String(50), unique=True, nullable=False)
@@ -71,30 +70,6 @@ class NguoiDung(UserMixin, db.Model):
 
     def has_role(self, ten_vai_tro):
         return any(v.ten_vai_tro == ten_vai_tro for v in self.vai_tros)
-
-    @property
-    def vai_tro(self):
-        """Tuong thich code cu: current_user.vai_tro == 'ADMIN'.
-
-        Nguon du lieu chinh la vai_tros; khong luu vai_tro thu hai trong DB.
-        """
-        for ten in ("ADMIN", "GIAO_VIEN", "GIAO_VU"):
-            if self.has_role(ten):
-                return ten
-        return None
-
-    @vai_tro.setter
-    def vai_tro(self, ten_vai_tro):
-        """Ho tro khoi tao tai khoan mot vai tro theo code cu.
-
-        Chi dung cho tai khoan moi; UC15 cap nhat danh sach vai_tros.
-        """
-        if self.ma_nd is not None:
-            raise ValueError("Hãy cập nhật danh sách vai_tros để phân quyền.")
-        role = VaiTro.query.filter_by(ten_vai_tro=ten_vai_tro).first()
-        if role is None:
-            raise ValueError("Vai trò chưa được thiết lập.")
-        self.vai_tros = [role]
 
     def set_password(self, mat_khau):
         if not isinstance(mat_khau, str) or not mat_khau:

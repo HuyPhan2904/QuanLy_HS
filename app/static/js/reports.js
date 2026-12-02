@@ -1,138 +1,18 @@
-const byId = (id) => document.getElementById(id);
-const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-let chart = null;
-
-async function requestJson(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken, ...(options.headers || {}) }
-  });
-  const data = await response.json();
-  if (!response.ok || data.success === false) throw new Error(data.message || 'Không thể thực hiện yêu cầu.');
-  return data;
+const $ = id=>document.getElementById(id);
+const csrf=document.querySelector('meta[name="csrf-token"]').content;
+let chart=null;
+async function api(url,body) { const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify(body)}:{}); if(!r.headers.get('content-type')?.includes('application/json')) throw new Error('Phiên đăng nhập hết hạn hoặc có lỗi.');const d=await r.json();if(!r.ok||d.success===false)throw new Error(d.message||'Không thể tải báo cáo.');return d; }
+function message(t){$('message').textContent=t;}
+function fill(select,rows,label){select.replaceChildren(new Option(label,''));rows.forEach(x=>select.add(new Option(x.name,x.id)));}
+function cell(tr,v){const td=document.createElement('td');td.textContent=v;tr.appendChild(td);return td;}
+function clear(){ $('reportBody').replaceChildren();$('reportDate').textContent='';if(chart){chart.destroy();chart=null;} }
+async function runReport(){
+    clear();const year=$('yearSelect').value,semester=$('semesterSelect').value,subject=$('subjectSelect').value;if(!year||!semester||!subject)throw new Error('Chọn đủ năm học, học kỳ và môn học.');
+    const d=await api(`/reports/api/data?${new URLSearchParams({ma_nam_hoc:year,ma_hk:semester,ma_mon:subject})}`);
+    $('reportDate').textContent=`Mốc thống kê: ${d.report_date}`;
+    d.rows.forEach((r,i)=>{const tr=document.createElement('tr');[i+1,r.class_name,r.headcount,r.achieved,r.rate===null?'—':`${r.rate}%`,r.missing,`${r.status} · ${r.notes}`].forEach(v=>cell(tr,v));const td=cell(tr,'');if(r.gradebook_id){const btn=document.createElement('button');btn.className='btn';btn.textContent=r.lock_status==='KHOA'?'Mở khóa':'Khóa';btn.addEventListener('click',async()=>{btn.disabled=true;try{await api('/reports/api/lock',{ma_bang_diem:r.gradebook_id,lock:r.lock_status!=='KHOA'});await runReport();}catch(e){message(e.message);btn.disabled=false;}});td.appendChild(btn);}$('reportBody').appendChild(tr);});
+    message('Đã tải báo cáo.');try{const rows=d.rows.filter(r=>r.rate!==null);if(rows.length){chart=new Chart($('passChart'),{type:'bar',data:{labels:rows.map(r=>r.class_name),datasets:[{label:'Tỷ lệ đạt (%)',data:rows.map(r=>Number(r.rate))}]},options:{scales:{y:{min:0,max:100}}}});}}catch(e){message('Đã tải bảng; biểu đồ không khả dụng.');}
 }
-
-function showMessage(message, isError = true) {
-  byId('message').textContent = message || '';
-  byId('message').style.color = isError ? '#a33c2f' : '#267044';
-}
-
-function addOptions(select, rows, labelField) {
-  rows.forEach((row) => select.add(new Option(row[labelField], row.id)));
-}
-
-async function loadInitialOptions() {
-  try {
-    const data = await requestJson('/reports/api/options');
-    addOptions(byId('yearSelect'), data.years, 'name');
-    addOptions(byId('subjectSelect'), data.subjects, 'name');
-  } catch (error) {
-    showMessage(error.message);
-  }
-}
-
-byId('yearSelect').addEventListener('change', async () => {
-  const yearId = byId('yearSelect').value;
-  const semester = byId('semesterSelect');
-  semester.innerHTML = '<option value="">-- Chọn học kỳ --</option>';
-  semester.disabled = true;
-  if (!yearId) return;
-  try {
-    const data = await requestJson(`/reports/api/semesters?ma_nam_hoc=${yearId}`);
-    addOptions(semester, data.semesters, 'name');
-    semester.disabled = false;
-  } catch (error) {
-    showMessage(error.message);
-  }
-});
-
-function drawChart(rows) {
-  const validRows = rows.filter((row) => row.rate !== null);
-  if (chart) chart.destroy();
-  if (typeof Chart === 'undefined') return; // Nếu CDN lỗi, bảng số liệu vẫn hiển thị.
-  chart = new Chart(byId('passChart'), {
-    type: 'bar',
-    data: {
-      labels: validRows.map((row) => row.class_name),
-      datasets: [{ label: 'Tỷ lệ đạt (%)', data: validRows.map((row) => Number(row.rate)) }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: 'Tỷ lệ đạt (%)' } } }
-    }
-  });
-}
-
-function renderRows(rows) {
-  const body = byId('reportBody');
-  body.innerHTML = '';
-  if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="8" class="empty">Không có lớp áp dụng môn học này.</td></tr>';
-    drawChart([]);
-    return;
-  }
-
-  rows.forEach((row, index) => {
-    const tr = document.createElement('tr');
-    const values = [index + 1, row.class_name, row.headcount, row.achieved,
-      row.rate === null ? '—' : `${row.rate}%`, row.missing, `${row.notes} · ${row.status}`];
-    values.forEach((value) => {
-      const td = document.createElement('td');
-      td.textContent = value;
-      tr.appendChild(td);
-    });
-
-    const actionCell = document.createElement('td');
-    if (row.gradebook_id) {
-      const button = document.createElement('button');
-      button.className = 'lock-button';
-      button.textContent = row.lock_status === 'KHOA' ? 'Mở khóa' : 'Khóa';
-      button.addEventListener('click', () => changeLock(row.gradebook_id, row.lock_status !== 'KHOA'));
-      actionCell.appendChild(button);
-    } else {
-      actionCell.textContent = 'Chưa có bảng điểm';
-    }
-    tr.appendChild(actionCell);
-    body.appendChild(tr);
-  });
-  drawChart(rows);
-}
-
-async function loadReport() {
-  const yearId = byId('yearSelect').value;
-  const semesterId = byId('semesterSelect').value;
-  const subjectId = byId('subjectSelect').value;
-  if (!yearId || !semesterId || !subjectId) {
-    showMessage('Vui lòng chọn đủ năm học, học kỳ và môn học.');
-    return;
-  }
-  try {
-    showMessage('Đang lấy dữ liệu báo cáo...', false);
-    const url = `/reports/api/data?ma_nam_hoc=${yearId}&ma_hk=${semesterId}&ma_mon=${subjectId}`;
-    const data = await requestJson(url);
-    byId('reportDate').textContent = `Ngày thống kê: ${data.report_date} · Tổng số lớp: ${data.total_classes}`;
-    renderRows(data.rows);
-    showMessage('Đã tải báo cáo.', false);
-  } catch (error) {
-    showMessage(error.message);
-  }
-}
-
-async function changeLock(gradebookId, lock) {
-  const question = lock ? 'Bạn chắc chắn muốn khóa bảng điểm này?' : 'Bạn chắc chắn muốn mở khóa bảng điểm này?';
-  if (!window.confirm(question)) return;
-  try {
-    const result = await requestJson('/reports/api/lock', {
-      method: 'POST',
-      body: JSON.stringify({ ma_bang_diem: gradebookId, lock })
-    });
-    showMessage(`${result.message} Người thực hiện: ${result.actor_id}; thời gian: ${result.changed_at}`, false);
-    await loadReport();
-  } catch (error) {
-    showMessage(error.message);
-  }
-}
-
-byId('runReport').addEventListener('click', loadReport);
-loadInitialOptions();
+$('yearSelect').addEventListener('change',async()=>{clear();$('semesterSelect').disabled=true;fill($('semesterSelect'),[],'Chọn học kỳ');try{if($('yearSelect').value){const d=await api(`/reports/api/semesters?ma_nam_hoc=${$('yearSelect').value}`);fill($('semesterSelect'),d.semesters,'Chọn học kỳ');$('semesterSelect').disabled=false;}}catch(e){message(e.message);}});
+$('runReport').addEventListener('click',async()=>{$('runReport').disabled=true;try{await runReport();}catch(e){message(e.message);}finally{$('runReport').disabled=false;}});
+(async()=>{try{const d=await api('/reports/api/options');fill($('yearSelect'),d.years,'Chọn năm học');fill($('subjectSelect'),d.subjects,'Chọn môn');}catch(e){message(e.message);}})();

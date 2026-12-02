@@ -1,16 +1,12 @@
 """Model danh muc mon hoc va ap dung mon theo khoi, nam hoc (UC10)."""
 
-from enum import Enum
+from app.models.enums import TrangThaiApDung
 from unicodedata import normalize
 
 from sqlalchemy.orm import validates
 
 from app.extensions import db
 
-
-class TrangThaiApDung(str, Enum):
-    DANG_AP_DUNG = "DANG_AP_DUNG"
-    NGUNG_AP_DUNG = "NGUNG_AP_DUNG"
 
 
 def chuan_hoa_ten_mon(ten_mon):
@@ -61,6 +57,7 @@ class MonHoc(db.Model):
 
 class KhoiMonHoc(db.Model):
     __tablename__ = "khoi_mon_hoc"
+    phan_cong_giang_day = db.relationship('PhanCongGiangDay', back_populates='khoi_mon_hoc')
 
     ma_ap_dung = db.Column(db.Integer, primary_key=True)
     ma_khoi = db.Column(

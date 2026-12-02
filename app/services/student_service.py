@@ -1,363 +1,307 @@
-"""Nghiệp vụ của Người 1: UC03/11/12 (học sinh), UC04, UC05, UC09, UC13."""
-
+"""UC03/04/05/11/12/13. Quy dinh, ngay hieu luc va phan lop dung chung."""
 import re
-from datetime import date, datetime
-
+import hashlib
+import json
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 from app.dao import student_dao as dao
-from app.models import HocSinh, Lop, PhanLop
-
-DEFAULT_RULES = {"TUOI_TOI_THIEU": 15, "TUOI_TOI_DA": 20, "SI_SO_TOI_DA": 40}
-RULE_LABELS = {
-    "TUOI_TOI_THIEU": "Tuổi tối thiểu",
-    "TUOI_TOI_DA": "Tuổi tối đa",
-    "SI_SO_TOI_DA": "Sĩ số tối đa của lớp",
-}
-GENDERS = ("Nam", "Nữ")
-PHONE_RE = re.compile(r"^[0-9+\s.\-]{8,15}$")
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+from app.models import HocSinh, Lop, PhanLop, ThongTinTiepNhan, KetQuaNamHoc, YeuCauPhanLop
+from app.services.common_service import current_rules, allocation_date, require_user, CommonError
+from app.services.transaction import write_transaction
 
 
-class StudentServiceError(Exception):
-    """Lỗi nghiệp vụ có thể hiển thị cho người dùng."""
+class StudentServiceError(ValueError): pass
+GENDERS=('NAM','NU','KHAC')
+RULE_LABELS={'TUOI_TOI_THIEU':'Tuổi tối thiểu','TUOI_TOI_DA':'Tuổi tối đa','SI_SO_TOI_DA':'Sĩ số tối đa'}
 
 
-def _safe(action):
-    """Chạy action, commit; lỗi bất kỳ thì rollback (không lưu dở dang)."""
-    try:
-        result = action()
-        dao.commit()
-        return result
-    except Exception:
-        dao.rollback()
-        raise
+def get_rules(on=None):
+    try: return current_rules(on)
+    except CommonError as e: raise StudentServiceError(str(e)) from e
 
 
-# ================= UC09 – Quy định =================
-def get_rules():
-    rules = {}
-    for key, default in DEFAULT_RULES.items():
-        raw = dao.get_rule(key)
-        try:
-            rules[key] = int(raw) if raw is not None else default
-        except ValueError:
-            rules[key] = default
-    return rules
+def _date_for(year):
+    try: return allocation_date(year)
+    except CommonError as e: raise StudentServiceError(str(e)) from e
 
 
-def update_rules(form):
-    try:
-        values = {k: int(str(form.get(k, "")).strip()) for k in DEFAULT_RULES}
-    except ValueError:
-        raise StudentServiceError("Các quy định phải là số nguyên.")
-
-    if values["TUOI_TOI_THIEU"] < 1 or values["TUOI_TOI_DA"] < 1:
-        raise StudentServiceError("Tuổi phải lớn hơn 0.")
-    if values["TUOI_TOI_THIEU"] > values["TUOI_TOI_DA"]:
-        raise StudentServiceError("Tuổi tối thiểu không được lớn hơn tuổi tối đa.")
-    if values["SI_SO_TOI_DA"] < 1:
-        raise StudentServiceError("Sĩ số tối đa phải lớn hơn 0.")
-
-    def action():
-        for key, value in values.items():
-            dao.set_rule(key, value)
-
-    # Giảm sĩ số tối đa không xóa danh sách lớp đã lưu (BR-03).
-    _safe(action)
+def calculate_age(birth,on_date=None):
+    on_date=on_date or date.today()
+    return on_date.year-birth.year-((on_date.month,on_date.day)<(birth.month,birth.day))
 
 
-# ================= UC03 / UC11 / UC12 – Học sinh =================
-def calculate_age(birth, on_date=None):
-    on_date = on_date or date.today()
-    before_birthday = (on_date.month, on_date.day) < (birth.month, birth.day)
-    return on_date.year - birth.year - int(before_birthday)
+def _id(value):
+    if isinstance(value,bool) or not str(value).isascii() or not str(value).isdigit() or not 0<int(value)<=2147483647:
+        raise StudentServiceError('Mã dữ liệu không hợp lệ.')
+    return int(value)
 
 
-def _clean_student_form(form):
-    ho_ten = " ".join((form.get("ho_ten") or "").split())
-    if not ho_ten:
-        raise StudentServiceError("Họ tên không được để trống.")
-    if len(ho_ten) > 100:
-        raise StudentServiceError("Họ tên tối đa 100 ký tự.")
-
-    gioi_tinh = form.get("gioi_tinh")
-    if gioi_tinh not in GENDERS:
-        raise StudentServiceError("Vui lòng chọn giới tính.")
-
-    try:
-        ngay_sinh = datetime.strptime(form.get("ngay_sinh", ""), "%Y-%m-%d").date()
-    except ValueError:
-        raise StudentServiceError("Ngày sinh không hợp lệ.")
-
-    rules = get_rules()
-    age = calculate_age(ngay_sinh)
-    if not rules["TUOI_TOI_THIEU"] <= age <= rules["TUOI_TOI_DA"]:
-        raise StudentServiceError(
-            f"Tuổi học sinh phải từ {rules['TUOI_TOI_THIEU']} đến "
-            f"{rules['TUOI_TOI_DA']} (hiện tại {age} tuổi)."
-        )
-
-    dia_chi = (form.get("dia_chi") or "").strip()
-    if not dia_chi:
-        raise StudentServiceError("Địa chỉ không được để trống.")
-    if len(dia_chi) > 255:
-        raise StudentServiceError("Địa chỉ tối đa 255 ký tự.")
-
-    so_dien_thoai = (form.get("so_dien_thoai") or "").strip() or None
-    if so_dien_thoai and not PHONE_RE.match(so_dien_thoai):
-        raise StudentServiceError("Số điện thoại không hợp lệ.")
-
-    email = (form.get("email") or "").strip() or None
-    if email and (len(email) > 100 or not EMAIL_RE.match(email)):
-        raise StudentServiceError("Email không hợp lệ.")
-
-    return {
-        "ho_ten": ho_ten, "gioi_tinh": gioi_tinh, "ngay_sinh": ngay_sinh,
-        "dia_chi": dia_chi, "so_dien_thoai": so_dien_thoai, "email": email,
-    }
+def _clean(form,student=None):
+    name=' '.join((form.get('ho_ten') or '').split()); addr=(form.get('dia_chi') or '').strip()
+    gender={'Nam':'NAM','Nữ':'NU'}.get(form.get('gioi_tinh'),form.get('gioi_tinh'))
+    if not name or len(name)>100 or not addr or len(addr)>255 or gender not in GENDERS:
+        raise StudentServiceError('Họ tên, giới tính hoặc địa chỉ không hợp lệ.')
+    try: birth=date.fromisoformat(form.get('ngay_sinh',''))
+    except (TypeError,ValueError): raise StudentServiceError('Ngày sinh không hợp lệ.')
+    if birth>date.today(): raise StudentServiceError('Ngày sinh không được ở tương lai.')
+    # Chi kiem tra tuoi tiep nhan khi tao moi/doi ngay sinh; khong chan sua HS da qua tuoi.
+    if student is None or student.ngay_sinh!=birth:
+        on=student.ngay_tiep_nhan if student else date.today()
+        if on is None: raise StudentServiceError('Thiếu ngày tiếp nhận cũ; cần đối chiếu hồ sơ trước khi sửa ngày sinh.')
+        rules=get_rules(on)
+        if not rules['TUOI_TOI_THIEU']<=calculate_age(birth,on)<=rules['TUOI_TOI_DA']:
+            raise StudentServiceError('Tuổi tại ngày tiếp nhận không phù hợp quy định.')
+    phone=(form.get('so_dien_thoai') or '').strip() or None; email=(form.get('email') or '').strip() or None
+    if phone and not re.fullmatch(r'[0-9+\s.\-]{8,15}',phone): raise StudentServiceError('Số điện thoại không hợp lệ.')
+    if email and (len(email)>100 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email)): raise StudentServiceError('Email không hợp lệ.')
+    return dict(ho_ten=name,gioi_tinh=gender,ngay_sinh=birth,dia_chi=addr,so_dien_thoai=phone,email=email)
 
 
-def list_students(keyword=None):
-    students = dao.search_students(keyword)
-    return [(s, calculate_age(s.ngay_sinh) if s.ngay_sinh else None) for s in students]
+def _score(raw):
+    try: v=Decimal(str(raw).replace(',','.'))
+    except (InvalidOperation,ValueError): raise StudentServiceError('Điểm không hợp lệ.')
+    if not v.is_finite() or not 0<=v<=10 or v.as_tuple().exponent < -1: raise StudentServiceError('Điểm từ 0 đến 10, tối đa một chữ số thập phân.')
+    return v
 
 
-def get_student_or_error(ma_hs):
-    student = dao.get_student(ma_hs)
-    if student is None:
-        raise StudentServiceError("Không tìm thấy học sinh.")
-    return student
+def _intake(form,student):
+    year=dao.get_year(_id(form.get('ma_nam_hoc'))); block=dao.get_block(_id(form.get('ma_khoi')))
+    _date_for(year)
+    if not block or block.ten_khoi not in ('10','11','12'): raise StudentServiceError('Khối không hợp lệ.')
+    grade=int(block.ten_khoi); kind=1 if grade==10 else 2
+    method=form.get('phuong_thuc'); old=(form.get('truong_cu') or '').strip()
+    kw=dict(loai_tiep_nhan=kind,ngay_tiep_nhan=date.today(),ma_nam_hoc=year.ma_nam_hoc,ma_khoi=block.ma_khoi)
+    if kind==1:
+        if method not in ('THI_TUYEN','XET_HOC_BA'): raise StudentServiceError('Chọn phương thức tuyển sinh.')
+        kw.update(phuong_thuc=method,diem_xet_tuyen=_score(form.get('diem_xet_tuyen')))
+    else:
+        if not old or len(old)>150: raise StudentServiceError('Nhập trường cũ.')
+        kw.update(truong_cu=old)
+        prev=dao.get_year(_id(form.get('ma_nam_hoc_truoc')))
+        if not prev or not prev.ngay_ket_thuc or prev.ngay_ket_thuc>=year.ngay_bat_dau: raise StudentServiceError('Năm học trước không hợp lệ.')
+        conduct=form.get('ket_qua_ren_luyen')
+        if conduct not in ('TOT','KHA','DAT','CHUA_DAT'): raise StudentServiceError('Chọn kết quả rèn luyện năm trước.')
+        average=_score(form.get('diem_tb_ca_nam'))
+        if average<5 or conduct=='CHUA_DAT': raise StudentServiceError('Kết quả năm trước chưa đủ điều kiện lên khối đã chọn.')
+        dao.add(KetQuaNamHoc(ma_hs=student.ma_hs,ma_nam_hoc=prev.ma_nam_hoc,khoi_hoc=grade-1,diem_tb_ca_nam=average,ket_qua_ren_luyen=conduct,ket_qua_len_lop='DUOC_LEN_LOP'))
+    return ThongTinTiepNhan(**kw)
 
 
 def create_student(form):
-    data = _clean_student_form(form)
-    if dao.find_duplicate_student(data["ho_ten"], data["ngay_sinh"]):
-        raise StudentServiceError("Hồ sơ bị trùng (cùng họ tên và ngày sinh).")
-
-    def action():
-        student = HocSinh(**data)
-        dao.add(student)
-        return student
-
-    return _safe(action)
+    with write_transaction():
+        data=_clean(form)
+        if dao.find_duplicate_student(data['ho_ten'],data['ngay_sinh']): raise StudentServiceError('Hồ sơ trùng họ tên và ngày sinh.')
+        s=HocSinh(**data,ngay_tiep_nhan=date.today(),trang_thai='CHO_PHAN_LOP'); dao.add(s); dao.flush()
+        s.thong_tin_tiep_nhan=_intake(form,s)
+    return s
 
 
-def update_student(ma_hs, form):
-    student = get_student_or_error(ma_hs)
-    data = _clean_student_form(form)
-    if dao.find_duplicate_student(data["ho_ten"], data["ngay_sinh"], exclude_id=ma_hs):
-        raise StudentServiceError("Hồ sơ bị trùng (cùng họ tên và ngày sinh).")
-
-    def action():
-        for key, value in data.items():
-            setattr(student, key, value)
-
-    _safe(action)
+def get_student_or_error(id):
+    s=dao.get_student(id)
+    if not s: raise StudentServiceError('Không tìm thấy học sinh.')
+    return s
 
 
-def delete_student(ma_hs):
-    student = get_student_or_error(ma_hs)
-    if dao.student_has_placement(ma_hs) or dao.student_has_scores(ma_hs):
-        raise StudentServiceError(
-            "Học sinh đã có phân lớp hoặc điểm, không thể xóa."
-        )
-    _safe(lambda: dao.delete(student))
+def update_student(id,form):
+    with write_transaction():
+        s=get_student_or_error(id); data=_clean(form,s)
+        if dao.find_duplicate_student(data['ho_ten'],data['ngay_sinh'],id): raise StudentServiceError('Hồ sơ bị trùng.')
+        for k,v in data.items(): setattr(s,k,v)
 
 
-# ================= UC13 – Lớp học =================
-def list_classes_with_size(ma_nam_hoc=None, ma_khoi=None):
-    rules = get_rules()
-    sizes = dao.class_size_map(ma_nam_hoc)
-    years = {y.ma_nam_hoc: y.ten_nam_hoc for y in dao.list_years()}
-    blocks = {b.ma_khoi: b.ten_khoi for b in dao.list_blocks()}
-    rows = []
-    for lop in dao.list_classes(ma_nam_hoc, ma_khoi):
-        si_so = sizes.get(lop.ma_lop, 0)
-        rows.append({
-            "lop": lop, "nam_hoc": years.get(lop.ma_nam_hoc),
-            "khoi": blocks.get(lop.ma_khoi), "si_so": si_so,
-            "cho_trong": max(rules["SI_SO_TOI_DA"] - si_so, 0),
-        })
-    return rows, rules
+def list_students(keyword=None): return [(s,calculate_age(s.ngay_sinh) if s.ngay_sinh else None,effective_status(s)) for s in dao.search_students(keyword)]
 
 
-def get_class_or_error(ma_lop):
-    lop = dao.get_class(ma_lop)
-    if lop is None:
-        raise StudentServiceError("Không tìm thấy lớp.")
-    return lop
+def delete_student(id):
+    with write_transaction():
+        s=get_student_or_error(id)
+        if dao.student_has_placement(id) or dao.student_has_scores(id) or dao.all_results(id): raise StudentServiceError('Hồ sơ có dữ liệu liên quan, không thể xóa.')
+        dao.delete(s)
 
 
-def _clean_class_name(raw):
-    ten_lop = " ".join((raw or "").split())
-    if not ten_lop:
-        raise StudentServiceError("Tên lớp không được để trống.")
-    if len(ten_lop) > 30:
-        raise StudentServiceError("Tên lớp tối đa 30 ký tự.")
-    return ten_lop
+def get_class_or_error(id):
+    row=dao.get_class(id)
+    if not row: raise StudentServiceError('Không tìm thấy lớp.')
+    return row
+
+
+def _name(raw):
+    val=' '.join((raw or '').split())
+    if not val or len(val)>30: raise StudentServiceError('Tên lớp từ 1 đến 30 ký tự.')
+    return val
 
 
 def create_class(form):
-    ten_lop = _clean_class_name(form.get("ten_lop"))
-    try:
-        ma_khoi = int(form.get("ma_khoi"))
-        ma_nam_hoc = int(form.get("ma_nam_hoc"))
-    except (TypeError, ValueError):
-        raise StudentServiceError("Vui lòng chọn khối và năm học.")
-    if dao.get_block(ma_khoi) is None or dao.get_year(ma_nam_hoc) is None:
-        raise StudentServiceError("Khối hoặc năm học không tồn tại.")
-    if dao.find_class_by_name(ten_lop, ma_nam_hoc):
-        raise StudentServiceError("Tên lớp đã tồn tại trong năm học này.")
-
-    def action():
-        lop = Lop(ten_lop=ten_lop, ma_khoi=ma_khoi, ma_nam_hoc=ma_nam_hoc)
-        dao.add(lop)
-        return lop
-
-    return _safe(action)
+    with write_transaction():
+        y=dao.get_year(_id(form.get('ma_nam_hoc'))); k=dao.get_block(_id(form.get('ma_khoi'))); _date_for(y)
+        if not k: raise StudentServiceError('Khối không tồn tại.')
+        name=_name(form.get('ten_lop'))
+        if dao.find_class_by_name(name,y.ma_nam_hoc): raise StudentServiceError('Tên lớp đã tồn tại.')
+        l=Lop(ten_lop=name,ma_nam_hoc=y.ma_nam_hoc,ma_khoi=k.ma_khoi); dao.add(l)
+    return l
 
 
-def rename_class(ma_lop, form):
-    lop = get_class_or_error(ma_lop)
-    ten_lop = _clean_class_name(form.get("ten_lop"))
-    if dao.find_class_by_name(ten_lop, lop.ma_nam_hoc, exclude_id=ma_lop):
-        raise StudentServiceError("Tên lớp đã tồn tại trong năm học này.")
-
-    def action():
-        lop.ten_lop = ten_lop
-
-    _safe(action)
+def rename_class(id,form):
+    with write_transaction():
+        l=get_class_or_error(id); _date_for(dao.get_year(l.ma_nam_hoc)); name=_name(form.get('ten_lop'))
+        if dao.find_class_by_name(name,l.ma_nam_hoc,id): raise StudentServiceError('Tên lớp đã tồn tại.')
+        l.ten_lop=name
 
 
-def delete_class(ma_lop):
-    lop = get_class_or_error(ma_lop)
-    if dao.class_size_map().get(ma_lop, 0) > 0:
-        raise StudentServiceError("Lớp đang có học sinh, không thể xóa.")
-    if dao.class_has_assignments(ma_lop):
-        raise StudentServiceError("Lớp đã có phân công giảng dạy, không thể xóa.")
-    _safe(lambda: dao.delete(lop))
+def delete_class(id):
+    with write_transaction():
+        l=get_class_or_error(id); _date_for(dao.get_year(l.ma_nam_hoc))
+        if len(dao.list_classes(l.ma_nam_hoc,l.ma_khoi))<=1: raise StudentServiceError('Mỗi khối phải còn ít nhất một lớp.')
+        if dao.placements_for_class(id) or dao.class_has_assignments(id): raise StudentServiceError('Lớp có lịch sử hoặc phân công, không thể xóa.')
+        dao.delete(l)
 
 
-def get_class_detail(ma_lop):
-    lop = get_class_or_error(ma_lop)
-    students = dao.students_in_class(ma_lop)
-    return lop, students, get_rules()["SI_SO_TOI_DA"]
+def list_classes_with_size(year=None,grade=None,on=None):
+    rules=get_rules(on); years={y.ma_nam_hoc:y.ten_nam_hoc for y in dao.list_years()}; blocks={b.ma_khoi:b.ten_khoi for b in dao.list_blocks()}
+    sizes=dao.class_size_map(year,on)
+    return [dict(lop=l,nam_hoc=years.get(l.ma_nam_hoc),khoi=blocks.get(l.ma_khoi),si_so=sizes.get(l.ma_lop,0),cho_trong=max(0,rules['SI_SO_TOI_DA']-sizes.get(l.ma_lop,0))) for l in dao.list_classes(year,grade)],rules
 
 
-# ================= UC04 – Lập danh sách lớp =================
-def _vietnamese_sort_key(name):
-    """Sắp theo tên gọi (từ cuối) rồi đến cả họ tên."""
-    parts = name.strip().lower().split()
-    return (parts[-1] if parts else "", name.lower())
+def get_class_detail(id):
+    l=get_class_or_error(id); return l,dao.students_in_class(id),get_rules()['SI_SO_TOI_DA']
 
 
-def propose_allocation(ma_nam_hoc, ma_khoi, student_ids, class_ids=None):
-    """Đề xuất xếp lớp, chưa lưu. Chọn lớp còn ít học sinh nhất."""
-    if dao.get_year(ma_nam_hoc) is None or dao.get_block(ma_khoi) is None:
-        raise StudentServiceError("Vui lòng chọn năm học và khối.")
-    if not student_ids:
-        raise StudentServiceError("Vui lòng chọn ít nhất một học sinh.")
-
-    classes = dao.list_classes(ma_nam_hoc, ma_khoi)
-    if class_ids:
-        classes = [c for c in classes if c.ma_lop in class_ids]
-    if not classes:
-        raise StudentServiceError(
-            "Chưa có lớp phù hợp. Hãy tạo lớp trong mục Lớp học (UC13)."
-        )
-
-    waiting_ids = {s.ma_hs for s in dao.unplaced_students(ma_nam_hoc)}
-    students = [s for s in dao.get_students_by_ids(student_ids) if s.ma_hs in waiting_ids]
-    students.sort(key=lambda s: _vietnamese_sort_key(s.ho_ten))
-    if not students:
-        raise StudentServiceError("Các học sinh đã chọn đều đã có lớp trong năm học.")
-
-    capacity = get_rules()["SI_SO_TOI_DA"]
-    sizes = dao.class_size_map(ma_nam_hoc)
-    load = {c.ma_lop: sizes.get(c.ma_lop, 0) for c in classes}
-
-    assigned, unassigned = [], []
-    for student in students:
-        available = [c for c in classes if load[c.ma_lop] < capacity]
-        if not available:
-            unassigned.append(student)
-            continue
-        target = min(available, key=lambda c: (load[c.ma_lop], c.ten_lop))
-        load[target.ma_lop] += 1
-        assigned.append((student, target))
-
-    return {
-        "assigned": assigned, "unassigned": unassigned,
-        "load": {c: load[c.ma_lop] for c in classes}, "capacity": capacity,
-    }
+def eligible_students(year,grade):
+    y=dao.get_year(year); b=dao.get_block(grade); _date_for(y)
+    if not b: raise StudentServiceError('Khối không tồn tại.')
+    previous=[x for x in dao.list_years() if x.ngay_ket_thuc and x.ngay_ket_thuc<y.ngay_bat_dau]
+    prev=max(previous,key=lambda x:x.ngay_ket_thuc) if previous else None
+    out=[]
+    for s in dao.search_students():
+        if s.trang_thai in ('THOI_HOC','CHUYEN_TRUONG','TOT_NGHIEP','TAM_NGHI') or dao.placements_in_year(s.ma_hs,year): continue
+        t=s.thong_tin_tiep_nhan
+        if t and t.ma_nam_hoc==year and t.ma_khoi==grade: out.append(s); continue
+        result=dao.get_result(s.ma_hs,prev.ma_nam_hoc) if prev else None
+        if result and result.ket_qua_len_lop in ('DUOC_LEN_LOP','KHONG_DUOC_LEN_LOP') and result.khoi_hoc+int(result.ket_qua_len_lop=='DUOC_LEN_LOP')==int(b.ten_khoi): out.append(s)
+    return out
 
 
-def confirm_allocation(ma_nam_hoc, ma_khoi, pairs):
-    """Kiểm tra lại toàn bộ rồi lưu một lần; sai một điểm thì không lưu gì."""
-    cleaned = []
-    seen = set()
-    for raw in pairs:
-        try:
-            ma_hs, ma_lop = (int(x) for x in raw.split(":"))
-        except ValueError:
-            raise StudentServiceError("Dữ liệu xếp lớp không hợp lệ.")
-        if ma_hs in seen:
-            raise StudentServiceError("Một học sinh bị xếp trùng.")
-        seen.add(ma_hs)
-        cleaned.append((ma_hs, ma_lop))
-    if not cleaned:
-        raise StudentServiceError("Không có học sinh nào để lưu.")
-
-    capacity = get_rules()["SI_SO_TOI_DA"]
-    sizes = dao.class_size_map(ma_nam_hoc)
-    added = {}
-
-    for ma_hs, ma_lop in cleaned:
-        lop = dao.get_class(ma_lop)
-        if lop is None or lop.ma_nam_hoc != ma_nam_hoc or lop.ma_khoi != ma_khoi:
-            raise StudentServiceError("Lớp không thuộc năm học/khối đã chọn. Hãy tải lại.")
-        if dao.get_student(ma_hs) is None:
-            raise StudentServiceError("Có học sinh không còn tồn tại. Hãy tải lại.")
-        if dao.get_placement_in_year(ma_hs, ma_nam_hoc):
-            raise StudentServiceError(
-                "Có học sinh đã được xếp lớp trong năm học này. Hãy tải lại."
-            )
-        added[ma_lop] = added.get(ma_lop, 0) + 1
-        if sizes.get(ma_lop, 0) + added[ma_lop] > capacity:
-            raise StudentServiceError(
-                f"Lớp {lop.ten_lop} vượt sĩ số tối đa {capacity}. Hãy đề xuất lại."
-            )
-
-    def action():
-        for ma_hs, ma_lop in cleaned:
-            dao.add(PhanLop(ma_hs=ma_hs, ma_lop=ma_lop))
-
-    _safe(action)
-    return len(cleaned)
+def _peak_load(lop,on):
+    # Kiem tra ca cac phan lop tuong lai da luu, khong chi ngay hien tai.
+    placements=dao.placements_for_class(lop.ma_lop)
+    points={on}|{p.tu_ngay for p in placements if p.tu_ngay and p.tu_ngay>=on}
+    return max((len({p.ma_hs for p in placements if (p.tu_ngay is None or p.tu_ngay<=d) and (p.den_ngay is None or p.den_ngay>=d)}) for d in points),default=0)
 
 
-# ================= UC05 – Chuyển lớp =================
-def move_student(ma_hs, ma_lop_moi):
-    student = get_student_or_error(ma_hs)
-    lop_moi = get_class_or_error(ma_lop_moi)
+def propose_allocation(year,grade,student_ids,class_ids=None):
+    on=_date_for(dao.get_year(year)); rules=get_rules(on); capacity=rules['SI_SO_TOI_DA']
+    classes=[l for l in dao.list_classes(year,grade) if not class_ids or l.ma_lop in class_ids]
+    if not classes: raise StudentServiceError('Chưa có lớp phù hợp. Hãy thiết lập lớp.')
+    students=[s for s in eligible_students(year,grade) if s.ma_hs in student_ids]
+    if not students or len(students)!=len(set(student_ids)): raise StudentServiceError('Học sinh đã chọn không còn đủ điều kiện.')
+    students.sort(key=lambda s:(s.ho_ten.casefold().split()[-1],s.ho_ten.casefold(),s.ma_hs))
+    loads={l.ma_lop:_peak_load(l,on) for l in classes}; initial=dict(loads); assigned=[]; unassigned=[]
+    for s in students:
+        available=[l for l in classes if loads[l.ma_lop]<capacity]
+        if not available: unassigned.append(s); continue
+        l=min(available,key=lambda x:(loads[x.ma_lop],x.ten_lop,x.ma_lop)); loads[l.ma_lop]+=1; assigned.append((s,l))
+    snapshot=dict(year=year,grade=grade,on=on.isoformat(),capacity=capacity,students=sorted(set(student_ids)),classes=sorted(initial),loads=initial,pairs=[[s.ma_hs,l.ma_lop] for s,l in assigned])
+    version=hashlib.sha256(json.dumps(snapshot,sort_keys=True).encode()).hexdigest()
+    return dict(assigned=assigned,unassigned=unassigned,load={l:loads[l.ma_lop] for l in classes},capacity=capacity,snapshot=snapshot,version=version)
 
-    current = dao.get_placement_in_year(ma_hs, lop_moi.ma_nam_hoc)
-    if current is None:
-        raise StudentServiceError("Học sinh chưa có lớp trong năm học của lớp mới.")
-    if current.ma_lop == ma_lop_moi:
-        raise StudentServiceError("Học sinh đang học lớp này.")
 
-    lop_cu = dao.get_class(current.ma_lop)
-    if lop_cu.ma_khoi != lop_moi.ma_khoi:
-        raise StudentServiceError("Chỉ được chuyển giữa các lớp cùng khối.")
+def confirm_allocation(snapshot,version,request_id,actor,pairs=None):
+    pairs=snapshot['pairs'] if pairs is None else pairs
+    digest=hashlib.sha256(json.dumps([snapshot,version,pairs],sort_keys=True).encode()).hexdigest()
+    with write_transaction():
+        try: require_user(actor,'GIAO_VU')
+        except CommonError as error: raise StudentServiceError(str(error)) from error
+        old=dao.get_request(request_id)
+        if old:
+            if old.ma_nd!=actor or old.noi_dung_hash!=digest: raise StudentServiceError('Mã yêu cầu đã được dùng cho nội dung khác.')
+            return old.so_hoc_sinh
+        result=propose_allocation(snapshot['year'],snapshot['grade'],snapshot['students'],snapshot['classes'])
+        if result['version']!=version: raise StudentServiceError('Dữ liệu thay đổi. Hãy tạo đề xuất mới.')
+        if not pairs or len({tuple(p) for p in pairs})!=len(pairs) or any(p not in snapshot['pairs'] for p in pairs): raise StudentServiceError('Danh sách xác nhận không hợp lệ.')
+        on=date.fromisoformat(snapshot['on'])
+        for sid,lid in pairs:
+            dao.add(PhanLop(ma_hs=sid,ma_lop=lid,tu_ngay=on))
+            if on<=date.today(): dao.get_student(sid).trang_thai='DANG_HOC'
+        dao.add(YeuCauPhanLop(ma_yeu_cau=request_id,ma_nd=actor,noi_dung_hash=digest,so_hoc_sinh=len(pairs)))
+    return len(pairs)
 
-    capacity = get_rules()["SI_SO_TOI_DA"]
-    if dao.class_size_map(lop_moi.ma_nam_hoc).get(ma_lop_moi, 0) >= capacity:
-        raise StudentServiceError(f"Lớp {lop_moi.ten_lop} đã đủ sĩ số tối đa {capacity}.")
 
-    def action():
-        dao.delete(current)
-        dao.flush()
-        dao.add(PhanLop(ma_hs=ma_hs, ma_lop=ma_lop_moi))
+def move_student(sid,lid):
+    with write_transaction():
+        s=get_student_or_error(sid); new=get_class_or_error(lid); year=dao.get_year(new.ma_nam_hoc); on=_date_for(year)
+        if on!=date.today(): raise StudentServiceError('Chỉ chuyển lớp trong năm học đang diễn ra.')
+        old=dao.get_placement_in_year(sid,new.ma_nam_hoc,on)
+        if not old or old.ma_lop==lid: raise StudentServiceError('Học sinh chưa có lớp hoặc đã ở lớp đích.')
+        prev=get_class_or_error(old.ma_lop)
+        if prev.ma_khoi!=new.ma_khoi: raise StudentServiceError('Chỉ chuyển lớp cùng khối.')
+        if old.tu_ngay and old.tu_ngay>=on: raise StudentServiceError('Không chuyển hai lần trong cùng ngày; cần xác nhận điều chỉnh hồ sơ.')
+        if any(p.tu_ngay and p.tu_ngay>on for p in dao.placements_in_year(sid,new.ma_nam_hoc)): raise StudentServiceError('Đã có lịch phân lớp tương lai.')
+        if _peak_load(new,on)>=get_rules(on)['SI_SO_TOI_DA']: raise StudentServiceError('Lớp đích đã đủ sĩ số.')
+        old.den_ngay=on-timedelta(days=1); dao.add(PhanLop(ma_hs=sid,ma_lop=lid,tu_ngay=on)); s.trang_thai='DANG_HOC'
+    return s,prev,new
 
-    _safe(action)
-    return student, lop_cu, lop_moi
+
+def record_year_result(sid,form):
+    """Nhap ket qua da duoc nha truong xac nhan, khong tu suy dien diem."""
+    with write_transaction():
+        s=get_student_or_error(sid); y=dao.get_year(_id(form.get('ma_nam_hoc')))
+        if not y or not y.ngay_ket_thuc or y.ngay_ket_thuc>=date.today(): raise StudentServiceError('Chỉ xác nhận năm học đã kết thúc.')
+        p=dao.get_placement_in_year(sid,y.ma_nam_hoc,y.ngay_ket_thuc)
+        if not p: raise StudentServiceError('Không xác định được lớp cuối năm.')
+        grade=int(dao.get_block(dao.get_class(p.ma_lop).ma_khoi).ten_khoi); score=_score(form.get('diem_tb_ca_nam')); conduct=form.get('ket_qua_ren_luyen')
+        if conduct not in ('TOT','KHA','DAT','CHUA_DAT'): raise StudentServiceError('Kết quả rèn luyện không hợp lệ.')
+        if dao.get_result(sid,y.ma_nam_hoc): raise StudentServiceError('Kết quả đã được xác nhận; cần đối chiếu trước khi sửa.')
+        passed=score>=5 and conduct!='CHUA_DAT'
+        dao.add(KetQuaNamHoc(ma_hs=sid,ma_nam_hoc=y.ma_nam_hoc,khoi_hoc=grade,diem_tb_ca_nam=score,ket_qua_ren_luyen=conduct,ket_qua_len_lop='DUOC_LEN_LOP' if passed else 'KHONG_DUOC_LEN_LOP'))
+        if grade==12 and passed: s.trang_thai='TOT_NGHIEP'
+
+
+def list_years(): return dao.list_years()
+def list_blocks(): return dao.list_blocks()
+def list_classes(): return dao.list_classes()
+def search_students(): return dao.search_students()
+def get_allocation_date(year): return _date_for(dao.get_year(year))
+def allocation_saved(request_id): return dao.get_request(request_id) is not None
+
+
+def effective_status(student,on=None):
+    """Trang thai cho phan lop/di hoc suy ra theo ngay; trang thai hanh chinh giu nguyen."""
+    if student.trang_thai not in ('CHO_PHAN_LOP','DANG_HOC'): return student.trang_thai
+    return 'DANG_HOC' if dao.current_placement(student.ma_hs,on or date.today()) else 'CHO_PHAN_LOP'
+
+
+def legacy_student_data(sid):
+    return get_student_or_error(sid),dao.all_placements(sid)
+
+
+def reconcile_intake(sid,form):
+    """Chi bo sung pham vi/ngay thieu tu ho so da doi chieu, khong gia lap ket qua."""
+    if form.get('verified')!='yes': raise StudentServiceError('Cần xác nhận đã đối chiếu hồ sơ thực tế.')
+    with write_transaction():
+        s=get_student_or_error(sid); t=s.thong_tin_tiep_nhan
+        if t and t.ma_nam_hoc and t.ma_khoi and s.ngay_tiep_nhan: raise StudentServiceError('Hồ sơ đã đủ phạm vi tiếp nhận.')
+        y=dao.get_year(_id(form.get('ma_nam_hoc'))); k=dao.get_block(_id(form.get('ma_khoi')))
+        if not y or not k or k.ten_khoi not in ('10','11','12'): raise StudentServiceError('Năm học hoặc khối không hợp lệ.')
+        try: on=date.fromisoformat(form.get('ngay_tiep_nhan',''))
+        except (ValueError,TypeError): raise StudentServiceError('Ngày tiếp nhận không hợp lệ.')
+        if on>date.today() or (y.ngay_ket_thuc and on>y.ngay_ket_thuc): raise StudentServiceError('Ngày tiếp nhận không thuộc phạm vi hồ sơ.')
+        if (s.ngay_tiep_nhan and s.ngay_tiep_nhan!=on) or (t and t.ngay_tiep_nhan!=on): raise StudentServiceError('Không được thay đổi ngày tiếp nhận đã lưu.')
+        if t is None:
+            # Khong tu tao diem xet tuyen/diem nam truoc; ghi phan thong tin da duoc xac nhan.
+            t=ThongTinTiepNhan(loai_tiep_nhan=1 if k.ten_khoi=='10' else 2,ngay_tiep_nhan=on); s.thong_tin_tiep_nhan=t
+        if (t.ma_nam_hoc and t.ma_nam_hoc!=y.ma_nam_hoc) or (t.ma_khoi and t.ma_khoi!=k.ma_khoi): raise StudentServiceError('Không ghi đè phạm vi tiếp nhận đã lưu.')
+        t.ma_nam_hoc=y.ma_nam_hoc; t.ma_khoi=k.ma_khoi; s.ngay_tiep_nhan=on
+
+
+def reconcile_placement(sid,form):
+    if form.get('verified')!='yes': raise StudentServiceError('Cần xác nhận ngày hiệu lực theo hồ sơ thực tế.')
+    with write_transaction():
+        p=dao.get_placement(_id(form.get('ma_phan_lop')))
+        if not p or p.ma_hs!=sid or p.tu_ngay is not None: raise StudentServiceError('Chỉ bổ sung ngày bắt đầu còn thiếu.')
+        l=dao.get_class(p.ma_lop); y=dao.get_year(l.ma_nam_hoc)
+        try: on=date.fromisoformat(form.get('tu_ngay',''))
+        except (ValueError,TypeError): raise StudentServiceError('Ngày hiệu lực không hợp lệ.')
+        if not y.ngay_bat_dau or not y.ngay_ket_thuc or not y.ngay_bat_dau<=on<=y.ngay_ket_thuc or (p.den_ngay and on>p.den_ngay): raise StudentServiceError('Ngày phải nằm trong năm học và khoảng phân lớp.')
+        for other in dao.placements_in_year(sid,y.ma_nam_hoc):
+            if other.ma_phan_lop!=p.ma_phan_lop and (other.den_ngay is None or other.den_ngay>=on) and (p.den_ngay is None or other.tu_ngay is None or other.tu_ngay<=p.den_ngay): raise StudentServiceError('Khoảng phân lớp trùng. Cần đối chiếu trước khi bổ sung.')
+        p.tu_ngay=on

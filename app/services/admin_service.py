@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.extensions import db
+from app.services.common_service import current_rules, update_rules, CommonError
 from app.dao import admin_dao as dao
 from app.models.subject import TrangThaiApDung, chuan_hoa_ten_mon
 from app.models.user import NguoiDung, TrangThaiTaiKhoan
@@ -86,32 +87,15 @@ def _chi_doc(fn):
 
 @contextmanager
 def _giao_dich():
-    """Service so huu transaction ghi. SQLite khoa ghi truoc khi kiem tra lai.
-
-    Khong goi tu transaction ghi khac. Khong commit bat ky thay doi nao cua caller.
-    """
+    """Dung mot co che giao dich ghi chung cho ca ba module."""
+    from app.services.transaction import write_transaction
     if db.session.new or db.session.dirty or db.session.deleted:
-        raise AdminServiceError('Có dữ liệu chưa lưu trong phiên làm việc.',
-                                'TRANSACTION_BUSY', 409)
-    connection = db.session.connection()
-    if connection.dialect.name != 'sqlite':
-        raise AdminServiceError('Chưa hỗ trợ transaction quản trị cho database này.',
-                                'UNSUPPORTED_DATABASE', 503)
-    if connection.connection.driver_connection.in_transaction:
-        raise AdminServiceError('Hãy kết thúc giao dịch hiện tại trước khi ghi.',
-                                'TRANSACTION_BUSY', 409)
+        raise AdminServiceError('Có dữ liệu chưa lưu trong phiên làm việc.','TRANSACTION_BUSY',409)
     try:
-        connection.exec_driver_sql('BEGIN IMMEDIATE')
-        # Tranh dung du lieu cu tu identity map trong buoc xac nhan.
-        db.session.expire_all()
-        yield
-        dao.save_changes()
+        with write_transaction(): yield
     except SQLAlchemyError as exc:
-        dao.rollback_changes()
         _loi_csdl(exc)
-    except Exception:
-        dao.rollback_changes()
-        raise
+
 
 
 def _ngay(value):
@@ -127,16 +111,8 @@ def _ngay(value):
 def _kiem_tra_nam_hoc(ma_nam_hoc, cho_phep_ghi=False):
     nam = _bat_buoc(dao.lay_nam_hoc(_ma(ma_nam_hoc, 'Năm học')), 'năm học')
     if cho_phep_ghi:
-        # Model NamHoc cua repo chua co ngay. Dung moc da duoc nhom xac nhan,
-        # khong tu suy ra ngay ket thuc tu ten nam hoc.
-        bat_dau = getattr(nam, 'ngay_bat_dau', None)
-        ket_thuc = getattr(nam, 'ngay_ket_thuc', None)
-        if bat_dau is None or ket_thuc is None:
-            ds_moc = current_app.config.get('ADMIN_NAM_HOC_DATES', {})
-            moc = ds_moc.get(str(nam.ma_nam_hoc), {}) if isinstance(ds_moc, dict) else {}
-            if not isinstance(moc, dict):
-                moc = {}
-            bat_dau, ket_thuc = moc.get('ngay_bat_dau'), moc.get('ngay_ket_thuc')
+        bat_dau = nam.ngay_bat_dau
+        ket_thuc = nam.ngay_ket_thuc
         try:
             bat_dau, ket_thuc = _ngay(bat_dau), _ngay(ket_thuc)
             if bat_dau > ket_thuc:
@@ -440,7 +416,7 @@ def lay_danh_sach_phan_cong(ma_admin, ma_nam_hoc=None):
     if ma_nam_hoc is not None:
         ma_nam_hoc = _kiem_tra_nam_hoc(ma_nam_hoc).ma_nam_hoc
     return [{'ma_phan_cong': p.ma_phan_cong, 'ma_nd': p.ma_nd,
-             'ma_lop': p.ma_lop, 'ma_mon': p.ma_mon}
+             'ma_lop': p.ma_lop, 'ma_mon': p.ma_mon, 'ma_hk': p.ma_hk}
             for p in dao.lay_danh_sach_phan_cong(ma_nam_hoc)]
 
 
@@ -459,13 +435,13 @@ def phan_cong_giang_day(ma_admin, ma_giao_vien, ma_lop, ma_mon, ma_hk):
         lk = dao.lay_lien_ket_va_trang_thai(mon.ma_mon, lop.ma_khoi, lop.ma_nam_hoc)
         if lk is None or lk.trang_thai != DANG_AP_DUNG:
             raise AdminServiceError('Môn chưa áp dụng cho khối và năm học của lớp.')
-        pc = dao.lay_phan_cong(lop.ma_lop, mon.ma_mon)
+        pc = dao.lay_phan_cong(lop.ma_lop, mon.ma_mon, hk.ma_hk)
         if pc and pc.ma_nd != gv.ma_nd:
             # Schema co UNIQUE(lop, mon), chua ho tro giao vien khac theo hoc ky.
-            raise AdminServiceError('Lớp–môn đã có giáo viên khác; schema chưa hỗ trợ đổi theo học kỳ.',
+            raise AdminServiceError('Lớp–môn–học kỳ đã có giáo viên khác.',
                                     'ASSIGNMENT_CONFLICT', 409)
         if pc is None:
-            pc = dao.them_phan_cong(gv.ma_nd, lop.ma_lop, mon.ma_mon)
+            pc = dao.them_phan_cong(gv.ma_nd, lop.ma_lop, mon.ma_mon, hk.ma_hk, lk.ma_ap_dung)
         bd = dao.lay_bang_diem(pc.ma_phan_cong, hk.ma_hk)
         if bd is not None:
             raise AdminServiceError('Phân công và bảng điểm học kỳ đã tồn tại.', 'DUPLICATE_ASSIGNMENT', 409)
@@ -476,48 +452,23 @@ def phan_cong_giang_day(ma_admin, ma_giao_vien, ma_lop, ma_mon, ma_hk):
     return result
 
 
-# UC09 - Chi ho tro schema key-value khi nhom chap nhan gioi han nay.
-_MAC_DINH = {'tuoi_toi_thieu': 15, 'tuoi_toi_da': 20, 'si_so_toi_da': 40}
-
-
-def _doc_quy_dinh():
-    keys = current_app.config.get('ADMIN_RULE_KEYS', {k: k for k in _MAC_DINH})
-    if (not isinstance(keys, dict) or set(keys) != set(_MAC_DINH)
-            or any(not isinstance(v, str) or not v or len(v) > 50 for v in keys.values())
-            or len(set(keys.values())) != 3):
-        raise AdminServiceError('ADMIN_RULE_KEYS không hợp lệ.', 'RULE_CONFIG_REQUIRED', 409)
-    rows = {r.ten_quy_dinh: r.gia_tri for r in dao.lay_quy_dinh()}
-    if rows and not all(k in rows for k in keys.values()):
-        raise AdminServiceError('Hãy đối chiếu tên khóa quy định trong database.',
-                                'RULE_CONFIG_REQUIRED', 409)
-    values = {k: _ma(rows.get(v, _MAC_DINH[k]), k) for k, v in keys.items()}
-    if values['tuoi_toi_thieu'] > values['tuoi_toi_da']:
-        raise AdminServiceError('Quy định độ tuổi hiện có không hợp lệ.')
-    return keys, values
-
-
+# UC09 - mot nguon quy dinh co lich su hieu luc.
 @_chi_doc
 def lay_quy_dinh(ma_admin):
     _kiem_tra_quyen(ma_admin)
-    _, values = _doc_quy_dinh()
-    return values
+    try:
+        return {k.lower(): v for k,v in current_rules().items()}
+    except CommonError as error:
+        raise AdminServiceError(str(error)) from error
 
 
 def cap_nhat_quy_dinh(ma_admin, tuoi_toi_thieu, tuoi_toi_da, si_so_toi_da):
     with _giao_dich():
         _kiem_tra_quyen(ma_admin)
-        # Khong gia lap lich su hieu luc BR-01/BR-03 bang schema key-value.
-        if current_app.config.get('ADMIN_ALLOW_LEGACY_RULE_UPDATE') is not True:
-            raise AdminServiceError('Schema quy định chưa có lịch sử hiệu lực; chưa cho phép cập nhật.',
-                                    'RULE_SCHEMA_REQUIRED', 409)
-        keys, _ = _doc_quy_dinh()
-        values = {'tuoi_toi_thieu': _ma(tuoi_toi_thieu, 'Tuổi tối thiểu'),
-                  'tuoi_toi_da': _ma(tuoi_toi_da, 'Tuổi tối đa'),
-                  'si_so_toi_da': _ma(si_so_toi_da, 'Sĩ số tối đa')}
-        if values['tuoi_toi_thieu'] > values['tuoi_toi_da']:
-            raise AdminServiceError('Tuổi tối thiểu không được lớn hơn tuổi tối đa.')
-        for k, v in values.items():
-            dao.luu_quy_dinh(keys[k], v)
+        try:
+            values=update_rules({'TUOI_TOI_THIEU':tuoi_toi_thieu,'TUOI_TOI_DA':tuoi_toi_da,'SI_SO_TOI_DA':si_so_toi_da},ma_admin)
+        except CommonError as error:
+            raise AdminServiceError(str(error)) from error
     return values
 
 
@@ -546,3 +497,45 @@ def lay_danh_muc_phan_cong(ma_admin):
         'ds_giao_vien': [u for u in accounts if u['trang_thai'] == HOAT_DONG
                          and 'GIAO_VIEN' in u['vai_tros']],
     }
+
+
+@_chi_doc
+def lay_thiet_lap_nam_hoc(ma_admin):
+    _kiem_tra_quyen(ma_admin)
+    from app.dao import common_dao as common
+    return [{'year':n,'semesters':common.get_semesters(n.ma_nam_hoc)} for n in common.get_years()]
+
+
+def thiet_lap_nam_hoc(ma_admin, form):
+    from app.models import NamHoc, HocKy, KhoiLop, Lop
+    from app.dao import common_dao as common
+    with _giao_dich():
+        _kiem_tra_quyen(ma_admin)
+        name=_chuoi(form.get('ten_nam_hoc'),'Tên năm học',20)
+        try:
+            start,end,h1s,h1e,h2s,h2e=[_ngay(form.get(k)) for k in ('ngay_bat_dau','ngay_ket_thuc','hk1_bat_dau','hk1_ket_thuc','hk2_bat_dau','hk2_ket_thuc')]
+        except (ValueError,TypeError): raise AdminServiceError('Vui lòng nhập đủ các ngày hợp lệ.')
+        if not start<=h1s<=h1e<h2s<=h2e<=end: raise AdminServiceError('Hai học kỳ phải nối tiếp và nằm trong năm học.')
+        years=common.get_years(); y=next((n for n in years if n.ten_nam_hoc==name),None)
+        if any(n is not y and n.ngay_bat_dau and n.ngay_ket_thuc and start<=n.ngay_ket_thuc and end>=n.ngay_bat_dau for n in years): raise AdminServiceError('Khoảng thời gian trùng năm học khác.')
+        if y is None:
+            y=NamHoc(ten_nam_hoc=name,ngay_bat_dau=start,ngay_ket_thuc=end); common.add(y); common.flush()
+        else:
+            # Khong doi moc da dung cho du lieu lich su; chi bo sung moc thieu.
+            if (y.ngay_bat_dau and y.ngay_bat_dau!=start) or (y.ngay_ket_thuc and y.ngay_ket_thuc!=end): raise AdminServiceError('Năm học đã có mốc khác; cần đối chiếu dữ liệu trước khi sửa.')
+            y.ngay_bat_dau=start; y.ngay_ket_thuc=end
+        sems={h.ten_hk:h for h in common.get_semesters(y.ma_nam_hoc)}
+        for label,a,b in [('HK1',h1s,h1e),('HK2',h2s,h2e)]:
+            h=sems.get(label)
+            if h:
+                if (h.ngay_bat_dau and h.ngay_bat_dau!=a) or (h.ngay_ket_thuc and h.ngay_ket_thuc!=b): raise AdminServiceError('Học kỳ đã có mốc khác; cần đối chiếu trước khi sửa.')
+                h.ngay_bat_dau=a; h.ngay_ket_thuc=b
+            else: common.add(HocKy(ma_nam_hoc=y.ma_nam_hoc,ten_hk=label,ngay_bat_dau=a,ngay_ket_thuc=b))
+        grades={g.ten_khoi:g for g in common.get_grades()}; existing={l.ma_khoi for l in common.get_classes(y.ma_nam_hoc)}
+        for label in ('10','11','12'):
+            g=grades.get(label)
+            if g is None: g=KhoiLop(ten_khoi=label); common.add(g); common.flush()
+            if g.ma_khoi not in existing:
+                if end<date.today(): continue  # khong tao lop qua khu gia
+                common.add(Lop(ten_lop=label+'A1',ma_khoi=g.ma_khoi,ma_nam_hoc=y.ma_nam_hoc))
+    return y.ma_nam_hoc

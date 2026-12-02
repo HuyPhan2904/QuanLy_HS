@@ -1,169 +1,83 @@
-"""DAO của Người 1: học sinh, lớp, phân lớp, quy định."""
-
+"""DAO ho so, lop va lich su phan lop dung chung."""
+from datetime import date
 from app.extensions import db
-from app.models import (
-    Diem, HocSinh, KhoiLop, Lop, NamHoc,
-    PhanCongGiangDay, PhanLop, QuyDinh,
-)
+from app.models import (HocSinh, Lop, KhoiLop, NamHoc, PhanLop, Diem,
+                        PhanCongGiangDay, ThongTinTiepNhan, KetQuaNamHoc, YeuCauPhanLop)
 
 
-# ---------- Học sinh ----------
-def get_student(ma_hs):
-    return db.session.get(HocSinh, ma_hs)
+def get_student(ma_hs): return db.session.get(HocSinh, ma_hs)
+def get_class(ma_lop): return db.session.get(Lop, ma_lop)
+def get_year(ma_nam_hoc): return db.session.get(NamHoc, ma_nam_hoc)
+def get_block(ma_khoi): return db.session.get(KhoiLop, ma_khoi)
+def list_years(): return NamHoc.query.order_by(NamHoc.ten_nam_hoc.desc()).all()
+def list_blocks(): return KhoiLop.query.order_by(KhoiLop.ten_khoi).all()
+def add(obj): db.session.add(obj)
+def delete(obj): db.session.delete(obj)
+def flush(): db.session.flush()
+def commit(): db.session.commit()
+def rollback(): db.session.rollback()
 
 
 def search_students(keyword=None):
     query = HocSinh.query
     if keyword:
-        like = f"%{keyword.strip()}%"
-        query = query.filter(
-            db.or_(HocSinh.ho_ten.like(like), HocSinh.email.like(like),
-                   HocSinh.so_dien_thoai.like(like))
-        )
+        query = query.filter(db.or_(*(col.contains(keyword.strip(), autoescape=True) for col in (HocSinh.ho_ten, HocSinh.email, HocSinh.so_dien_thoai))))
     return query.order_by(HocSinh.ho_ten).all()
 
 
-def find_duplicate_student(ho_ten, ngay_sinh, exclude_id=None):
-    query = HocSinh.query.filter(
-        db.func.lower(HocSinh.ho_ten) == ho_ten.lower(),
-        HocSinh.ngay_sinh == ngay_sinh,
-    )
-    if exclude_id:
-        query = query.filter(HocSinh.ma_hs != exclude_id)
-    return query.first()
-
-
-def get_students_by_ids(ids):
-    if not ids:
-        return []
-    return HocSinh.query.filter(HocSinh.ma_hs.in_(ids)).all()
-
-
-def student_has_placement(ma_hs):
-    return PhanLop.query.filter_by(ma_hs=ma_hs).first() is not None
-
-
-def student_has_scores(ma_hs):
-    return Diem.query.filter_by(ma_hs=ma_hs).first() is not None
-
-
-def add(obj):
-    db.session.add(obj)
-
-
-def delete(obj):
-    db.session.delete(obj)
-
-
-def flush():
-    db.session.flush()
-
-
-def commit():
-    db.session.commit()
-
-
-def rollback():
-    db.session.rollback()
-
-
-# ---------- Quy định ----------
-def get_rule(name):
-    rule = db.session.get(QuyDinh, name)
-    return rule.gia_tri if rule else None
-
-
-def set_rule(name, value):
-    rule = db.session.get(QuyDinh, name)
-    if rule is None:
-        db.session.add(QuyDinh(ten_quy_dinh=name, gia_tri=str(value)))
-    else:
-        rule.gia_tri = str(value)
-
-
-# ---------- Năm học / khối ----------
-def list_years():
-    return NamHoc.query.order_by(NamHoc.ten_nam_hoc.desc()).all()
-
-
-def list_blocks():
-    return KhoiLop.query.order_by(KhoiLop.ten_khoi).all()
-
-
-def get_year(ma_nam_hoc):
-    return db.session.get(NamHoc, ma_nam_hoc)
-
-
-def get_block(ma_khoi):
-    return db.session.get(KhoiLop, ma_khoi)
-
-
-# ---------- Lớp ----------
-def get_class(ma_lop):
-    return db.session.get(Lop, ma_lop)
+def find_duplicate_student(name,birth,exclude_id=None):
+    return next((s for s in HocSinh.query.filter_by(ngay_sinh=birth).all()
+                 if s.ma_hs!=exclude_id and ' '.join(s.ho_ten.split()).casefold()==name.casefold()),None)
 
 
 def list_classes(ma_nam_hoc=None, ma_khoi=None):
-    query = Lop.query
-    if ma_nam_hoc:
-        query = query.filter(Lop.ma_nam_hoc == ma_nam_hoc)
-    if ma_khoi:
-        query = query.filter(Lop.ma_khoi == ma_khoi)
-    return query.order_by(Lop.ma_nam_hoc.desc(), Lop.ma_khoi, Lop.ten_lop).all()
+    query=Lop.query
+    if ma_nam_hoc: query=query.filter_by(ma_nam_hoc=ma_nam_hoc)
+    if ma_khoi: query=query.filter_by(ma_khoi=ma_khoi)
+    return query.order_by(Lop.ma_nam_hoc,Lop.ma_khoi,Lop.ten_lop).all()
 
 
-def find_class_by_name(ten_lop, ma_nam_hoc, exclude_id=None):
-    query = Lop.query.filter(
-        db.func.lower(Lop.ten_lop) == ten_lop.lower(),
-        Lop.ma_nam_hoc == ma_nam_hoc,
-    )
-    if exclude_id:
-        query = query.filter(Lop.ma_lop != exclude_id)
-    return query.first()
+def find_class_by_name(name, year, exclude_id=None):
+    return next((l for l in list_classes(year) if l.ma_lop!=exclude_id and l.ten_lop.casefold()==name.casefold()),None)
 
 
-def class_size_map(ma_nam_hoc=None):
-    """{ma_lop: sĩ số}."""
-    query = db.session.query(PhanLop.ma_lop, db.func.count(PhanLop.ma_hs))
-    if ma_nam_hoc:
-        query = query.join(Lop, PhanLop.ma_lop == Lop.ma_lop).filter(
-            Lop.ma_nam_hoc == ma_nam_hoc
-        )
-    return dict(query.group_by(PhanLop.ma_lop).all())
+def active_filter(on):
+    return (db.or_(PhanLop.tu_ngay.is_(None),PhanLop.tu_ngay<=on), db.or_(PhanLop.den_ngay.is_(None),PhanLop.den_ngay>=on))
 
 
-def students_in_class(ma_lop):
-    return (
-        db.session.query(HocSinh)
-        .join(PhanLop, HocSinh.ma_hs == PhanLop.ma_hs)
-        .filter(PhanLop.ma_lop == ma_lop)
-        .order_by(HocSinh.ho_ten)
-        .all()
-    )
+def placements_in_year(ma_hs,year):
+    return PhanLop.query.join(Lop,Lop.ma_lop==PhanLop.ma_lop).filter(PhanLop.ma_hs==ma_hs,Lop.ma_nam_hoc==year).all()
 
 
-def class_has_assignments(ma_lop):
-    return PhanCongGiangDay.query.filter_by(ma_lop=ma_lop).first() is not None
+def get_placement_in_year(ma_hs,year,on=None):
+    return PhanLop.query.join(Lop,Lop.ma_lop==PhanLop.ma_lop).filter(PhanLop.ma_hs==ma_hs,Lop.ma_nam_hoc==year,*active_filter(on or date.today())).one_or_none()
 
 
-# ---------- Phân lớp ----------
-def get_placement_in_year(ma_hs, ma_nam_hoc):
-    return (
-        PhanLop.query.join(Lop, PhanLop.ma_lop == Lop.ma_lop)
-        .filter(PhanLop.ma_hs == ma_hs, Lop.ma_nam_hoc == ma_nam_hoc)
-        .first()
-    )
+def students_in_class(ma_lop,on=None):
+    return HocSinh.query.join(PhanLop,PhanLop.ma_hs==HocSinh.ma_hs).filter(PhanLop.ma_lop==ma_lop,*active_filter(on or date.today())).distinct().order_by(HocSinh.ho_ten).all()
 
 
-def unplaced_students(ma_nam_hoc):
-    """Học sinh chưa có lớp trong năm học."""
-    placed = (
-        db.session.query(PhanLop.ma_hs)
-        .join(Lop, PhanLop.ma_lop == Lop.ma_lop)
-        .filter(Lop.ma_nam_hoc == ma_nam_hoc)
-    )
-    return (
-        HocSinh.query.filter(~HocSinh.ma_hs.in_(placed))
-        .order_by(HocSinh.ho_ten)
-        .all()
-    )
+def class_size_map(year=None,on=None):
+    q=db.session.query(PhanLop.ma_lop,db.func.count(db.distinct(PhanLop.ma_hs))).filter(*active_filter(on or date.today()))
+    if year: q=q.join(Lop,Lop.ma_lop==PhanLop.ma_lop).filter(Lop.ma_nam_hoc==year)
+    return dict(q.group_by(PhanLop.ma_lop).all())
+
+
+def placements_for_class(ma_lop): return PhanLop.query.filter_by(ma_lop=ma_lop).all()
+def all_results(ma_hs): return KetQuaNamHoc.query.filter_by(ma_hs=ma_hs).all()
+def get_result(ma_hs,year): return KetQuaNamHoc.query.filter_by(ma_hs=ma_hs,ma_nam_hoc=year).first()
+def get_request(id): return db.session.get(YeuCauPhanLop,id)
+def student_has_placement(id): return PhanLop.query.filter_by(ma_hs=id).first() is not None
+def student_has_scores(id): return Diem.query.filter_by(ma_hs=id).first() is not None
+def class_has_assignments(id): return PhanCongGiangDay.query.filter_by(ma_lop=id).first() is not None
+
+
+def current_placement(student_id,on):
+    return PhanLop.query.join(Lop,Lop.ma_lop==PhanLop.ma_lop).join(NamHoc,NamHoc.ma_nam_hoc==Lop.ma_nam_hoc).filter(PhanLop.ma_hs==student_id,*active_filter(on),NamHoc.ngay_bat_dau<=on,NamHoc.ngay_ket_thuc>=on).first()
+
+
+def all_placements(student_id):
+    return db.session.query(PhanLop,Lop,NamHoc).join(Lop,Lop.ma_lop==PhanLop.ma_lop).join(NamHoc,NamHoc.ma_nam_hoc==Lop.ma_nam_hoc).filter(PhanLop.ma_hs==student_id).order_by(NamHoc.ten_nam_hoc,PhanLop.tu_ngay).all()
+
+
+def get_placement(id): return db.session.get(PhanLop,id)
