@@ -214,3 +214,12 @@ def save_changes():
 
 def rollback_changes():
     db.session.rollback()
+
+
+# Danh muc chi doc cho giao dien quan tri.
+def lay_danh_sach_lop():
+    return Lop.query.order_by(Lop.ma_nam_hoc, Lop.ten_lop).all()
+
+
+def lay_danh_sach_hoc_ky():
+    return HocKy.query.order_by(HocKy.ma_nam_hoc, HocKy.ten_hk).all()

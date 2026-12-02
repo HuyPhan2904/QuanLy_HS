@@ -1,0 +1,23 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro year_select(years, year='', required=false) %}
+<label>Năm học
+    <select name="ma_nam_hoc" {{ 'required' if required else '' }}>
+        <option value="">{{ 'Chọn năm học' if required else 'Tất cả năm học' }}</option>
+        {% for y in years %}
+            <option value="{{ y.ma_nam_hoc }}" {{ 'selected' if year|string == y.ma_nam_hoc|string else '' }}>{{ y.ten_nam_hoc }}</option>
+        {% endfor %}
+    </select>
+</label>
+{% endmacro %}
+{% macro role_choices(roles, selected, labels) %}
+<div class="admin-checks">
+    {% for role in roles %}
+        <label><input type="checkbox" name="ds_vai_tro" value="{{ role.ten_vai_tro }}" {{ 'checked' if role.ten_vai_tro in selected else '' }}> {{ labels.get(role.ten_vai_tro, role.ten_vai_tro) }}</label>
+    {% else %}
+        <p>Chưa thiết lập danh mục vai trò.</p>
+    {% endfor %}
+</div>
+{% endmacro %}
+{% macro applied_status(value) %}
+<span class="admin-badge {{ 'on' if value == 'DANG_AP_DUNG' else '' }}">{{ 'Đang áp dụng' if value == 'DANG_AP_DUNG' else 'Ngừng áp dụng' }}</span>
+{% endmacro %}

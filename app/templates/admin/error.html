@@ -1,0 +1,10 @@
+{% extends 'admin/layout.html' %}
+{% block admin_content %}
+<section class="admin-panel">
+    <h1>Không thể thực hiện thao tác</h1>
+    <div class="admin-alert admin-alert-danger" role="alert">{{ message }}</div>
+    {% if code == 'STALE_DATA' or code == 'INVALID_PREVIEW' %}<p>Vui lòng tải lại danh mục và kiểm tra lại trước khi xác nhận.</p>{% endif %}
+    <p class="admin-note">Nếu lỗi xuất hiện sau khi gửi yêu cầu lưu, hãy xem lại dữ liệu đã lưu trước khi thực hiện lần nữa.</p>
+    <a class="admin-btn" href="{{ url_for('admin.index') }}">Về trang quản trị</a>
+</section>
+{% endblock %}

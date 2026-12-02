@@ -519,3 +519,30 @@ def cap_nhat_quy_dinh(ma_admin, tuoi_toi_thieu, tuoi_toi_da, si_so_toi_da):
         for k, v in values.items():
             dao.luu_quy_dinh(keys[k], v)
     return values
+
+
+# Danh muc chi doc cho Controller; khong thay doi schema hay nghiep vu ghi.
+@_chi_doc
+def lay_danh_sach_nam_hoc(ma_admin):
+    _kiem_tra_quyen(ma_admin)
+    return [{'ma_nam_hoc': n.ma_nam_hoc, 'ten_nam_hoc': n.ten_nam_hoc}
+            for n in dao.lay_danh_sach_nam_hoc()]
+
+
+@_chi_doc
+def lay_danh_muc_phan_cong(ma_admin):
+    _kiem_tra_quyen(ma_admin)
+    accounts = lay_danh_sach_tai_khoan(ma_admin)
+    return {
+        'ds_nam_hoc': lay_danh_sach_nam_hoc(ma_admin),
+        'ds_lop': [{'ma_lop': l.ma_lop, 'ten_lop': l.ten_lop,
+                    'ma_nam_hoc': l.ma_nam_hoc, 'ma_khoi': l.ma_khoi}
+                   for l in dao.lay_danh_sach_lop()],
+        'ds_hoc_ky': [{'ma_hk': h.ma_hk, 'ten_hk': h.ten_hk,
+                       'ma_nam_hoc': h.ma_nam_hoc}
+                      for h in dao.lay_danh_sach_hoc_ky()],
+        'ds_mon': [_mon_dict(m) for m in dao.lay_danh_muc_mon_hoc()],
+        'ds_tai_khoan': accounts,
+        'ds_giao_vien': [u for u in accounts if u['trang_thai'] == HOAT_DONG
+                         and 'GIAO_VIEN' in u['vai_tros']],
+    }
