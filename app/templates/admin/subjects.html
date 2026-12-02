@@ -1,0 +1,67 @@
+{% extends 'admin/layout.html' %}
+{% from 'admin/_forms.html' import csrf, year_select, applied_status with context %}
+{% block admin_content %}
+<section class="admin-panel">
+    <h1>Danh mục môn học</h1>
+    <p class="admin-note">Chọn năm học để xem trạng thái áp dụng. Khi chọn khối, kết quả chỉ gồm các môn đang áp dụng cho khối đó.</p>
+    <form method="get" action="{{ url_for('admin.subjects') }}" class="admin-grid">
+        {{ year_select(years, year, true) }}
+        <label>Từ khóa<input name="tu_khoa" value="{{ keyword }}" maxlength="100" placeholder="Tên môn học"></label>
+        <label>Khối<select name="ma_khoi"><option value="">Tất cả khối</option>
+            {% if catalog %}{% for k in catalog.ds_khoi %}<option value="{{ k.ma_khoi }}" {{ 'selected' if grade|string == k.ma_khoi|string else '' }}>{{ k.ten_khoi }}</option>{% endfor %}{% endif %}
+        </select></label>
+        <div class="admin-actions"><button class="admin-btn primary" type="submit">Tìm kiếm / tải danh mục</button></div>
+    </form>
+    {% if not years %}<p class="admin-note">Chưa có năm học. Cần thiết lập năm học trước.</p>{% endif %}
+</section>
+{% if catalog %}
+<section class="admin-panel">
+    <h2>Thêm môn / áp dụng lại</h2>
+    <p class="admin-note">Chọn một môn có sẵn hoặc nhập tên môn mới, không nhập đồng thời cả hai. Chương trình sẽ kiểm tra trước khi xác nhận.</p>
+    <form method="post" action="{{ url_for('admin.subject_preview', action='add') }}" class="admin-grid">
+        {{ csrf() }}<input type="hidden" name="ma_nam_hoc" value="{{ catalog.ma_nam_hoc }}">
+        <label>Môn có sẵn<select name="ma_mon_chon"><option value="">— Tạo môn mới —</option>
+            {% for m in catalog.ds_mon %}<option value="{{ m.ma_mon }}">{{ m.ten_mon }}</option>{% endfor %}
+        </select></label>
+        <label>Tên môn mới<input name="ten_moi" maxlength="100" placeholder="Nếu chưa có trong danh mục"></label>
+        <label>Khối áp dụng<select name="ma_khoi" required><option value="">Chọn khối</option>
+            {% for k in catalog.ds_khoi %}<option value="{{ k.ma_khoi }}">{{ k.ten_khoi }}</option>{% endfor %}
+        </select></label>
+        <div class="admin-actions"><button class="admin-btn primary" type="submit">Kiểm tra và xem trước</button></div>
+    </form>
+</section>
+<section class="admin-panel">
+    <h2>Kết quả tìm kiếm <small>({{ rows|length }} môn)</small></h2>
+    <div class="admin-table-wrap"><table class="admin-table">
+        <thead><tr><th>Mã môn</th><th>Tên môn học</th><th>Khối và trạng thái</th><th>Cập nhật tên dùng chung</th></tr></thead>
+        <tbody>
+        {% for m in rows %}
+        <tr>
+            <td>{{ m.ma_mon }}</td><td><strong>{{ m.ten_mon }}</strong></td>
+            <td>
+                {% for lk in m.ds_lien_ket %}
+                <div class="admin-link-row"><span>Khối {{ lk.ten_khoi }} · {{ applied_status(lk.trang_thai) }}</span>
+                    {% if lk.trang_thai == 'DANG_AP_DUNG' %}
+                    <form method="post" action="{{ url_for('admin.subject_preview', action='remove') }}">
+                        {{ csrf() }}<input type="hidden" name="ma_nam_hoc" value="{{ lk.ma_nam_hoc }}"><input type="hidden" name="ma_mon" value="{{ m.ma_mon }}"><input type="hidden" name="ma_khoi" value="{{ lk.ma_khoi }}">
+                        <button class="admin-btn danger" type="submit">Gỡ khỏi khối</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% else %}<span class="admin-note">Chưa áp dụng trong năm học đã chọn.</span>{% endfor %}
+            </td>
+            <td>
+                <form method="post" action="{{ url_for('admin.subject_preview', action='rename') }}" class="admin-stack">
+                    {{ csrf() }}<input type="hidden" name="ma_nam_hoc" value="{{ catalog.ma_nam_hoc }}"><input type="hidden" name="ma_mon" value="{{ m.ma_mon }}"><input type="hidden" name="phien_ban" value="{{ m.phien_ban }}">
+                    <label class="admin-sr" for="rename-{{ m.ma_mon }}">Tên mới của {{ m.ten_mon }}</label>
+                    <input id="rename-{{ m.ma_mon }}" name="ten_moi" value="{{ m.ten_mon }}" required maxlength="100">
+                    <button class="admin-btn" type="submit">Xem phạm vi ảnh hưởng</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}<tr><td colspan="4">Không tìm thấy môn học phù hợp.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% endif %}
+{% endblock %}

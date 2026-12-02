@@ -41,6 +41,6 @@ def test_save_api_rejects_missing_required_fields(client,school):
     login_as(client,school["teacher"]); response=client.post("/gradebooks/api/save",json={"entries":[]})
     assert response.status_code==400 and response.get_json()["success"] is False
 
-def test_column_api_rejects_missing_fields(client,school):
+def test_column_api_no_longer_writes_outside_save(client,school):
     login_as(client,school["teacher"]); response=client.post("/gradebooks/api/columns",json={"loai_diem":"15P"})
-    assert response.status_code==400 and response.get_json()["success"] is False
+    assert response.status_code==404

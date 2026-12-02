@@ -1,0 +1,16 @@
+{% extends 'admin/layout.html' %}
+{% from 'admin/_forms.html' import csrf with context %}
+{% block admin_content %}
+<section class="admin-panel">
+    <h1>Thay đổi quy định</h1>
+    {% if not allow_update %}<div class="admin-alert">Chỉ xem quy định.</div>{% else %}<p class="admin-note">Mỗi lần lưu tạo một phiên bản quy định có thời điểm hiệu lực mới.</p>{% endif %}
+    <form method="post" action="{{ url_for('admin.rules_update') }}" class="admin-grid">
+        {{ csrf() }}
+        <label>Tuổi tối thiểu<input type="number" name="tuoi_toi_thieu" min="1" step="1" max="2147483647" value="{{ values.tuoi_toi_thieu }}" required {{ 'readonly' if not allow_update else '' }}></label>
+        <label>Tuổi tối đa<input type="number" name="tuoi_toi_da" min="1" step="1" max="2147483647" value="{{ values.tuoi_toi_da }}" required {{ 'readonly' if not allow_update else '' }}></label>
+        <label>Sĩ số tối đa<input type="number" name="si_so_toi_da" min="1" step="1" max="2147483647" value="{{ values.si_so_toi_da }}" required {{ 'readonly' if not allow_update else '' }}></label>
+        <div class="admin-actions"><button class="admin-btn primary" type="submit" {{ 'disabled' if not allow_update else '' }}>Lưu quy định</button></div>
+    </form>
+    <p class="admin-note">Giảm sĩ số không được xóa danh sách lớp đã lưu. Quy định mới được dùng chung cho tiếp nhận và phân lớp.</p>
+</section>
+{% endblock %}

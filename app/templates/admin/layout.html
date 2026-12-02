@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} · QLHS{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block head %}
+    {{ super() }}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+{% endblock %}
+{% block content %}
+<div class="admin-area">
+    {% block admin_content %}{% endblock %}
+</div>
+{% endblock %}

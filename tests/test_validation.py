@@ -2,12 +2,12 @@ from decimal import Decimal
 import pytest
 from app.services.grade_validation import GradeValidationError, validate_grade_score, validate_grade_columns
 
-@pytest.mark.parametrize("raw, expected", [(0,Decimal("0")), (10,Decimal("10")), ("8.25",Decimal("8.25")),
-    ("8,5",Decimal("8.5")), (" 6.00 ",Decimal("6.00")), ("",None), (None,None)])
+@pytest.mark.parametrize("raw, expected", [(0,Decimal("0")), (10,Decimal("10")), ("8.2",Decimal("8.2")),
+    ("8,5",Decimal("8.5")), (" 6.0 ",Decimal("6.0")), ("",None), (None,None)])
 def test_valid_score_values(raw, expected):
     assert validate_grade_score(raw) == expected
 
-@pytest.mark.parametrize("raw", [True, False, "abc", "NaN", "Infinity", "-Infinity", -0.1, 10.1, "1.234", "1,2.3"])
+@pytest.mark.parametrize("raw", [True, False, "abc", "NaN", "Infinity", "-Infinity", -0.1, 10.1, "1.234", "1,2.3", "8.25", "6.00"])
 def test_invalid_score_values_are_rejected(raw):
     with pytest.raises(GradeValidationError): validate_grade_score(raw)
 

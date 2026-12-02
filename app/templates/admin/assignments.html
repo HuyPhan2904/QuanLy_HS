@@ -1,0 +1,25 @@
+{% extends 'admin/layout.html' %}
+{% from 'admin/_forms.html' import csrf, year_select with context %}
+{% block admin_content %}
+<section class="admin-panel">
+    <h1>Phân công giảng dạy</h1>
+    <p class="admin-note">Chọn giáo viên đang hoạt động, lớp, môn và học kỳ. Lớp và học kỳ phải cùng năm học; môn phải đang áp dụng cho khối. Service sẽ kiểm tra lại khi lưu.</p>
+    <form method="post" action="{{ url_for('admin.assignment_create') }}" class="admin-grid">
+        {{ csrf() }}
+        <label>Giáo viên<select name="ma_giao_vien" required><option value="">Chọn giáo viên</option>{% for u in options.ds_giao_vien %}<option value="{{ u.ma_nd }}">{{ u.ho_ten }} ({{ u.ten_dang_nhap }})</option>{% endfor %}</select></label>
+        <label>Lớp<select name="ma_lop" required><option value="">Chọn lớp</option>{% for l in options.ds_lop %}<option value="{{ l.ma_lop }}">{{ l.ten_lop }} · {{ year_names.get(l.ma_nam_hoc, l.ma_nam_hoc) }}</option>{% endfor %}</select></label>
+        <label>Môn học<select name="ma_mon" required><option value="">Chọn môn</option>{% for m in options.ds_mon %}<option value="{{ m.ma_mon }}">{{ m.ten_mon }}</option>{% endfor %}</select></label>
+        <label>Học kỳ<select name="ma_hk" required><option value="">Chọn học kỳ</option>{% for h in options.ds_hoc_ky %}<option value="{{ h.ma_hk }}">{{ h.ten_hk }} · {{ year_names.get(h.ma_nam_hoc, h.ma_nam_hoc) }}</option>{% endfor %}</select></label>
+        <div class="admin-actions"><button type="submit" class="admin-btn primary">Lưu phân công</button></div>
+    </form>
+</section>
+<section class="admin-panel">
+    <h2>Danh sách phân công lớp – môn</h2>
+    <form method="get" action="{{ url_for('admin.assignments') }}" class="admin-grid">{{ year_select(options.ds_nam_hoc, year) }}<div class="admin-actions"><button class="admin-btn" type="submit">Lọc</button></div></form>
+    <p class="admin-note">Mỗi lớp–môn–học kỳ có một phân công; hai học kỳ có thể có giáo viên khác nhau.</p>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Mã phân công</th><th>Giáo viên</th><th>Lớp</th><th>Năm học</th><th>Môn</th><th>Học kỳ</th></tr></thead><tbody>
+        {% for r in rows %}<tr><td>{{ r.ma_phan_cong }}</td><td>{{ account_names.get(r.ma_nd, r.ma_nd) }}</td><td>{{ class_names.get(r.ma_lop, r.ma_lop) }}</td><td>{{ class_years.get(r.ma_lop, '—') }}</td><td>{{ subject_names.get(r.ma_mon, r.ma_mon) }}</td><td>{% for h in options.ds_hoc_ky %}{% if h.ma_hk == r.ma_hk|default(0) %}{{ h.ten_hk }}{% endif %}{% endfor %}</td></tr>
+        {% else %}<tr><td colspan="6">Chưa có phân công.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}

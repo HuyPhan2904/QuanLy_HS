@@ -1,52 +1,10 @@
-<!doctype html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Hệ thống quản lý học sinh{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-    {% block head %}{% endblock %}
-</head>
-<body>
-<div class="layout">
-    <aside class="sidebar">
-        <div class="brand">QLHS</div>
-        {% macro item(label, endpoint, blueprint) %}
-            {% if endpoint %}
-                <a class="nav-link {{ 'active' if request.blueprint == blueprint }}"
-                   href="{{ url_for(endpoint) }}">{{ label }}</a>
-            {% else %}
-                <a class="nav-link disabled" href="#">{{ label }}</a>
-            {% endif %}
-        {% endmacro %}
-        <nav>
-            {{ item('Trang chủ', 'main.home', 'main') }}
-            <div class="nav-group">Học sinh &amp; lớp</div>
-            {{ item('Hồ sơ học sinh', 'students.index', 'students') }}
-            {{ item('Lớp học', 'classes.index', 'classes') }}
-            {{ item('Lập danh sách lớp', 'allocation.index', 'allocation') }}
-            {{ item('Chuyển lớp', 'placements.move', 'placements') }}
-            {{ item('Quy định', 'academics.rules', 'academics') }}
-            <div class="nav-group">Học tập</div>
-            {{ item('Bảng điểm', None, 'gradebooks') }}
-            {{ item('Báo cáo', None, 'reports') }}
-            <div class="nav-group">Quản trị</div>
-            {{ item('Môn học', None, 'subjects') }}
-            {{ item('Tài khoản', None, 'users') }}
-        </nav>
-    </aside>
-    <div class="content">
-        <header class="topbar"><h2>{% block page_title %}{% endblock %}</h2></header>
-        <main class="main">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}">{{ message }}</div>
-                {% endfor %}
-            {% endwith %}
-            {% block content %}{% endblock %}
-        </main>
-    </div>
-</div>
-{% block scripts %}{% endblock %}
-</body>
-</html>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}Hệ thống quản lý học sinh{% endblock %}</title><link rel="stylesheet" href="{{ url_for('static',filename='css/app.css') }}">{% block head %}{% endblock %}</head><body><div class="layout"><aside class="sidebar"><div class="brand">QLHS</div><nav>
+{% macro item(label,endpoint) %}<a class="nav-link {{ 'active' if request.endpoint==endpoint }}" href="{{ url_for(endpoint) }}">{{ label }}</a>{% endmacro %}
+{{ item('Trang chủ','main.home') }}
+{% if current_user.is_authenticated and current_user.is_active %}
+{% if current_user.has_role('GIAO_VU') %}<div class="nav-group">Học sinh &amp; lớp</div>{{ item('Hồ sơ học sinh','students.index') }}{{ item('Lớp học','classes.index') }}{{ item('Lập danh sách lớp','allocation.index') }}{{ item('Chuyển lớp','placements.move') }}{% endif %}
+{% if current_user.has_role('GIAO_VIEN') %}<div class="nav-group">Học tập</div>{{ item('Bảng điểm','gradebooks.entry_page') }}{{ item('Xuất điểm năm học','exports.annual_page') }}{% endif %}
+{% if current_user.has_role('ADMIN') %}<div class="nav-group">Quản trị</div>{{ item('Tổng quan quản trị','admin.index') }}{{ item('Thiết lập năm học','admin.years') }}{{ item('Môn học','admin.subjects') }}{{ item('Tài khoản','admin.users') }}{{ item('Phân công','admin.assignments') }}{{ item('Quy định','admin.rules') }}{{ item('Báo cáo / khóa điểm','reports.index') }}{% endif %}
+<form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">Đăng xuất</button></form>
+{% else %}{{ item('Đăng nhập','auth.login') }}{% endif %}
+</nav></aside><div class="content"><header class="topbar"><h2>{% block page_title %}{% endblock %}</h2></header><main class="main">{% for category,message in get_flashed_messages(with_categories=true) %}<div class="alert alert-{{ category }}">{{ message }}</div>{% endfor %}{% block content %}{% endblock %}</main></div></div><script src="{{ url_for('static',filename='js/common.js') }}" defer></script>{% block scripts %}{% endblock %}</body></html>

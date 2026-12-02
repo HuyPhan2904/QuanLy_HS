@@ -4,6 +4,13 @@ from app.extensions import db
 
 class CotDiem(db.Model):
     __tablename__ = "cot_diem"
+    bang_diem = db.relationship('BangDiem', back_populates='cot_diems')
+    diems = db.relationship('Diem', back_populates='cot_diem')
+
+    @property
+    def loai_danh_gia(self):
+        from app.models.enums import LOAI_DIEM
+        return LOAI_DIEM[self.loai_diem]
 
     ma_cot_diem = db.Column(
         db.Integer, primary_key=True

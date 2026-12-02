@@ -1,0 +1,30 @@
+{% extends 'admin/layout.html' %}
+{% from 'admin/_forms.html' import csrf, applied_status with context %}
+{% block admin_content %}
+<section class="admin-panel">
+    <p class="admin-kicker">UC10 · XEM TRƯỚC</p>
+    {% if preview.nghiep_vu == 'THEM_MON' %}
+        <h1>{{ {'TAO_MON':'Tạo môn học mới', 'THEM_LIEN_KET':'Thêm môn vào khối', 'AP_DUNG_LAI':'Áp dụng lại môn học'}[preview.hanh_dong] }}</h1>
+        <dl class="admin-details"><dt>Môn học</dt><dd>{{ preview.ten_mon }}</dd><dt>Năm học</dt><dd>{% for y in catalog.ds_nam_hoc if y.ma_nam_hoc == preview.ma_nam_hoc %}{{ y.ten_nam_hoc }}{% endfor %}</dd><dt>Khối</dt><dd>{% for k in catalog.ds_khoi if k.ma_khoi == preview.ma_khoi %}{{ k.ten_khoi }}{% endfor %}</dd></dl>
+        <p>Liên kết sẽ chuyển sang trạng thái đang áp dụng sau khi lưu thành công.</p>
+    {% elif preview.nghiep_vu == 'GO_MON' %}
+        <h1>Gỡ môn học khỏi khối</h1>
+        {% set lk = preview.phien_ban_goc.lien_ket %}
+        <dl class="admin-details"><dt>Môn học</dt><dd>{{ preview.ten_mon }}</dd><dt>Năm học</dt><dd>{{ lk.ten_nam_hoc }}</dd><dt>Khối</dt><dd>{{ lk.ten_khoi }}</dd></dl>
+        <div class="admin-alert admin-alert-warning">Chỉ ngừng áp dụng môn cho khối và năm học này, không xóa môn hoặc dữ liệu lịch sử.</div>
+    {% elif preview.nghiep_vu == 'CAP_NHAT_MON' %}
+        <h1>Đổi tên môn học</h1>
+        <dl class="admin-details"><dt>Tên cũ</dt><dd>{{ preview.ten_cu }}</dd><dt>Tên mới</dt><dd>{{ preview.ten_moi }}</dd></dl>
+        <p>Tên dùng chung thay đổi, mã môn và dữ liệu cũ được giữ nguyên. Phạm vi ảnh hưởng:</p>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Năm học</th><th>Khối</th><th>Trạng thái</th></tr></thead><tbody>
+            {% for lk in preview.ds_anh_huong %}<tr><td>{{ lk.ten_nam_hoc }}</td><td>{{ lk.ten_khoi }}</td><td>{{ applied_status(lk.trang_thai) }}</td></tr>
+            {% else %}<tr><td colspan="3">Chưa có liên kết môn–khối–năm học.</td></tr>{% endfor %}
+        </tbody></table></div>
+    {% endif %}
+    <p class="admin-note">Dữ liệu chưa được lưu. Bản xem trước có hiệu lực tối đa 10 phút; hệ thống sẽ kiểm tra lại quyền, phiên bản và điều kiện trước khi ghi.</p>
+    <div class="admin-actions">
+        <form method="post" action="{{ url_for('admin.subject_confirm') }}">{{ csrf() }}<input type="hidden" name="preview_token" value="{{ token }}"><button class="admin-btn primary" type="submit">Xác nhận lưu</button></form>
+        <form method="post" action="{{ url_for('admin.subject_cancel') }}">{{ csrf() }}<input type="hidden" name="preview_token" value="{{ token }}"><button class="admin-btn" type="submit">Hủy</button></form>
+    </div>
+</section>
+{% endblock %}
