@@ -80,11 +80,3 @@ def validate_grade_columns(count_15p, count_1t):
 
     return True
 
-def validate_grade_columns(so_cot_15p, so_cot_1t):
-    """Kiểm tra số lượng cột điểm."""
-
-    if not isinstance(so_cot_15p, int) or not 0 <= so_cot_15p <= 5:
-        raise ValueError("Số cột điểm 15 phút phải từ 0 đến 5.")
-
-    if not isinstance(so_cot_1t, int) or not 0 <= so_cot_1t <= 3:
-        raise ValueError("Số cột điểm 1 tiết phải từ 0 đến 3.")
