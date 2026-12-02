@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block page_title %}Chuyển lớp{% endblock %}
+{% block content %}
+<section class="panel">
+    <p class="note">Chỉ chuyển giữa các lớp cùng khối, cùng năm học và còn chỗ trống.</p>
+    <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Học sinh *
+            <select class="input" name="ma_hs" required>
+                <option value="">-- Chọn --</option>
+                {% for s in students %}<option value="{{ s.ma_hs }}">{{ s.ho_ten }} (#{{ s.ma_hs }})</option>{% endfor %}
+            </select>
+        </label>
+        <label>Lớp mới *
+            <select class="input" name="ma_lop_moi" required>
+                <option value="">-- Chọn --</option>
+                {% for c in classes %}<option value="{{ c.ma_lop }}">{{ c.ten_lop }} – {{ years.get(c.ma_nam_hoc) }}</option>{% endfor %}
+            </select>
+        </label>
+        <div class="actions form-wide">
+            <button class="btn btn-primary" type="submit">Chuyển lớp</button>
+        </div>
+    </form>
+</section>
+{% endblock %}
