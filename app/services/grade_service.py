@@ -2,7 +2,9 @@
 from datetime import date,datetime
 from decimal import Decimal,ROUND_HALF_UP
 from hashlib import sha256
-from app.models import Diem,LichSuDiem,LichSuKhoaBangDiem
+from app.models import Diem,LichSuDiem,LichSuKhoaBangDiem,KetQuaMonHoc,YeuCauLuuDiem
+import json
+from uuid import UUID
 from app.dao import grade_dao as dao, student_dao
 from app.services.grade_validation import validate_grade_score,GradeValidationError
 from app.services.common_service import assessment_date,require_user,CommonError
@@ -60,7 +62,8 @@ def get_gradebook_data(ma_phan_cong,ma_hk,ma_nd,admin=False):
     book=dao.get_gradebook(ma_phan_cong,ma_hk); cols=dao.get_grade_columns(book.ma_bang_diem) if book else []
     scores=dao.get_scores_by_gradebook(book.ma_bang_diem) if book else []
     hints={str(s.ma_hs):[dict(lop=l.ten_lop,loai_diem=c.loai_diem,lan_thu=c.lan_thu,gia_tri=str(d.gia_tri)) for l,c,d in dao.transfer_scores(s.ma_hs,lop.ma_lop,mon.ma_mon,hk.ma_hk,nam.ma_nam_hoc,_on(hk))] for s in students}
-    return dict(gradebook=book,assignment=pc,**{'class':lop},subject=mon,semester=hk,school_year=nam,students=students,columns=cols,scores={f'{d.ma_hs}:{d.ma_cot_diem}':_display_score(d.gia_tri) for d in scores},roster_version=_roster_version(students),transfer_hints=hints)
+    averages = {str(s.ma_hs): _average_for_student(s.ma_hs, cols) for s in students}
+    return dict(averages=averages,gradebook=book,assignment=pc,**{'class':lop},subject=mon,semester=hk,school_year=nam,students=students,columns=cols,scores={f'{d.ma_hs}:{d.ma_cot_diem}':_display_score(d.gia_tri) for d in scores},roster_version=_roster_version(students),transfer_hints=hints)
 
 
 def _get_or_create_gradebook(pc,hk):
@@ -81,15 +84,6 @@ def add_column(pc,hk,actor,kind,version=None):
         used={c.lan_thu for c in cols}; attempt=next(i for i in range(1,LIMITS[kind][0]+1) if i not in used)
         dao.create_grade_column(book.ma_bang_diem,kind,attempt,LIMITS[kind][1]); book.trang_thai_luu='TAM'; book.phien_ban+=1
     return book.ma_bang_diem
-
-
-def remove_column(id,actor,col_id,version):
-    with write_transaction():
-        book,pc,lop,mon,hk,nam=_context(id,actor); _check_version(book,version)
-        if book.trang_thai_khoa=='KHOA': raise GradeServiceError('Bảng điểm đã khóa.')
-        cols=dao.get_grade_columns(id); col=next((c for c in cols if c.ma_cot_diem==col_id),None)
-        if not col or dao.get_column_score_count(col_id): raise GradeServiceError('Không thể xóa cột đã có điểm hoặc không tồn tại.')
-        _check_columns([c for c in cols if c.ma_cot_diem!=col_id]); dao.delete(col); book.trang_thai_luu='TAM'; book.phien_ban+=1
 
 
 def save_scores(id,actor,entries,official=False,version=None,roster_version=None):
@@ -120,47 +114,23 @@ def _save_entries(book,students,cols,actor,entries,official):
         if (sid,cid) in seen: raise GradeServiceError('Dữ liệu có ô điểm bị lặp.')
         seen.add((sid,cid)); val=validate_grade_score(item.get('gia_tri'),True)
         # O trong khong xoa diem da luu; khong bien thanh 0.
-        if val is None: continue
         old=dao.get_score(cid,sid)
+        if val is None:
+            if old is not None:
+                raise GradeServiceError('Ô đã có điểm: hãy nhập điểm sửa hợp lệ, không bỏ trống để xóa lịch sử.')
+            continue
         if old is None:
-            old=Diem(ma_cot_diem=cid,ma_hs=sid,gia_tri=val); dao.add_score(old); dao.flush(); dao.add_score_history(LichSuDiem(ma_diem=old.ma_diem,ma_nd=actor,diem_cu=None,diem_moi=val))
+            old=Diem(ma_cot_diem=cid,ma_hs=sid,gia_tri=val,ma_nd=actor); dao.add_score(old); dao.flush(); dao.add_score_history(LichSuDiem(ma_diem=old.ma_diem,ma_nd=actor,diem_cu=None,diem_moi=val))
         elif old.gia_tri!=val:
-            previous=old.gia_tri; old.gia_tri=val; dao.add_score_history(LichSuDiem(ma_diem=old.ma_diem,ma_nd=actor,diem_cu=previous,diem_moi=val))
+            previous=old.gia_tri; old.gia_tri=val; old.ma_nd=actor; old.nhap_luc=datetime.now(); dao.add_score_history(LichSuDiem(ma_diem=old.ma_diem,ma_nd=actor,diem_cu=previous,diem_moi=val))
     dao.flush()
     if official and any(_average_for_student(s.ma_hs,cols) is None for s in students): raise GradeServiceError('Chưa nhập đủ điểm cho tất cả học sinh.')
+    dao.ensure_subject_results(book.ma_bang_diem, students)
     book.trang_thai_luu='CHINH_THUC' if official else 'TAM'; book.phien_ban+=1
 
 
-def save_new_gradebook(pc_id,hk_id,actor,entries,official,roster_version):
-    if not isinstance(entries,list) or type(official) is not bool:
-        raise GradeServiceError('Dữ liệu lưu điểm không hợp lệ.')
-    with write_transaction():
-        ctx=dao.get_assignment_context(pc_id,hk_id)
-        if not ctx: raise GradeServiceError('Không tìm thấy phân công.')
-        pc,lop,mon,hk,nam=ctx; _assignment(pc,lop,mon,hk,actor)
-        if dao.get_gradebook(pc_id,hk_id): raise GradeServiceError('Bảng điểm đã được tạo, hãy tải lại.')
-        students=_roster(lop,hk)
-        if not students or roster_version!=_roster_version(students): raise GradeServiceError('Danh sách học sinh đã thay đổi hoặc trống.')
-        book=dao.create_default_gradebook(pc_id,hk_id); cols=dao.get_grade_columns(book.ma_bang_diem)
-        mapping={-1:next(c.ma_cot_diem for c in cols if c.loai_diem=='15P'),-2:next(c.ma_cot_diem for c in cols if c.loai_diem=='1T'),-3:next(c.ma_cot_diem for c in cols if c.loai_diem=='THI')}
-        try: translated=[dict(item,ma_cot_diem=mapping[int(item['ma_cot_diem'])]) for item in entries]
-        except (KeyError,ValueError,TypeError): raise GradeServiceError('Cột điểm nháp không hợp lệ.')
-        _save_entries(book,students,cols,actor,translated,official)
-    return {'message':'Đã tạo và lưu bảng điểm.','status':book.trang_thai_luu,'phien_ban':book.phien_ban}
-
-
-def _average_for_student(sid,cols):
-    try: _check_columns(cols)
-    except GradeServiceError: return None
-    total=Decimal(0); weights=0
-    for c in cols:
-        score=dao.get_score(c.ma_cot_diem,sid)
-        if score is None: return None
-        # Diem legacy > 1 chu so thap phan duoc bao toan, nhung can sua de hop le.
-        value=Decimal(score.gia_tri)
-        if not 0<=value<=10 or value!=value.quantize(Decimal('0.1')): return None
-        total+=value*c.he_so; weights+=c.he_so
-    return (total/weights).quantize(Decimal('0.1'),rounding=ROUND_HALF_UP)
+def _average_for_student(sid, cols):
+    return KetQuaMonHoc.tinh_trung_binh((c, dao.get_score(c.ma_cot_diem, sid)) for c in cols)
 
 
 def get_report(id):
@@ -208,7 +178,8 @@ def change_lock_status(id,actor,lock=True):
             if dao.has_unknown_roster_dates(lop.ma_lop,_on(hk)): raise GradeServiceError('Cần đối chiếu ngày hiệu lực phân lớp cũ trước khi khóa.')
             if any(_average_for_student(s.ma_hs,cols) is None for s in students): raise GradeServiceError('Chưa đủ điểm hợp lệ.')
         elif book.trang_thai_khoa!='KHOA': raise GradeServiceError('Bảng điểm hiện không bị khóa.')
-        book.trang_thai_khoa='KHOA' if lock else 'MO'; book.ma_nd_cap_nhat_trang_thai=actor; book.thoi_diem_cap_nhat_trang_thai=datetime.now(); book.phien_ban+=1
+        book.khoa() if lock else book.mo_khoa()
+        book.ma_nd_cap_nhat_trang_thai=actor; book.thoi_diem_cap_nhat_trang_thai=datetime.now(); book.phien_ban+=1
         dao.add_lock_history(LichSuKhoaBangDiem(ma_bang_diem=id,ma_nd=actor,trang_thai=book.trang_thai_khoa,thoi_diem=book.thoi_diem_cap_nhat_trang_thai))
     return book
 
@@ -243,10 +214,14 @@ def annual_averages(class_id,actor):
     return dict(year=year,rows=rows)
 
 
-def save_gradebook_layout(pc_id,hk_id,actor,version,roster_version,layout,entries,official=False):
+def save_gradebook_layout(pc_id,hk_id,actor,version,roster_version,layout,entries,official=False,request_id=None,reviewed_students=None):
     """Luu cung luc co cau cot va diem. UI chi giu ban nhap truoc khi xac nhan."""
     if not isinstance(layout,list) or not isinstance(entries,list) or type(official) is not bool or not 3<=len(layout)<=9:
         raise GradeServiceError('Cơ cấu cột hoặc dữ liệu điểm không hợp lệ.')
+    digest = None
+    if request_id is not None:
+        request_id = _request_uuid(request_id)
+        digest = sha256(json.dumps([pc_id, hk_id, version, roster_version, layout, entries, official, reviewed_students], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     draft=[]; keys=set(); ids=set()
     for c in layout:
         if not isinstance(c,dict) or type(c.get('id')) is not int or c['id']==0 or type(c.get('attempt')) is not int:
@@ -261,8 +236,25 @@ def save_gradebook_layout(pc_id,hk_id,actor,version,roster_version,layout,entrie
         ctx=dao.get_assignment_context(pc_id,hk_id)
         if not ctx: raise GradeServiceError('Không tìm thấy phân công.')
         pc,lop,mon,hk,nam=ctx; _assignment(pc,lop,mon,hk,actor)
+        if request_id:
+            existing = dao.get_save_request(request_id)
+            if existing:
+                if existing.ma_nd != actor or existing.noi_dung_hash != digest:
+                    raise GradeServiceError('Mã yêu cầu đã được sử dụng cho nội dung khác.')
+                return _receipt(existing)
         students=_roster(lop,hk)
         if not students or roster_version!=_roster_version(students): raise GradeServiceError('Danh sách học sinh đã thay đổi hoặc trống, hãy tải lại.')
+        # Chỉ yêu cầu xác nhận đối chiếu khi nhập điểm cho HS có điểm lớp cũ.
+        if reviewed_students is not None:
+            if not isinstance(reviewed_students, list) or any(type(i) is not int for i in reviewed_students):
+                raise GradeServiceError('Danh sách đối chiếu điểm không hợp lệ.')
+            try:
+                entered = {_strict_id(e['ma_hs']) for e in entries if isinstance(e, dict) and e.get('gia_tri') not in (None, '')}
+            except (ValueError, KeyError, TypeError):
+                raise GradeServiceError('Dữ liệu điểm không hợp lệ.')
+            required = {sid for sid in entered if dao.transfer_scores(sid, lop.ma_lop, mon.ma_mon, hk.ma_hk, nam.ma_nam_hoc, _on(hk))}
+            if not required.issubset(set(reviewed_students)):
+                raise GradeServiceError('Hãy xác nhận đã đối chiếu điểm lớp cũ trước khi nhập lại.')
         book=dao.get_gradebook(pc_id,hk_id)
         if book:
             _check_version(book,version)
@@ -291,4 +283,30 @@ def save_gradebook_layout(pc_id,hk_id,actor,version,roster_version,layout,entrie
         except (KeyError,TypeError,ValueError): raise GradeServiceError('Ô điểm không thuộc cơ cấu cột đã chọn.')
         cols=dao.get_grade_columns(book.ma_bang_diem); _check_columns(cols)
         _save_entries(book,students,cols,actor,translated,official)
+        if request_id:
+            dao.flush()
+            receipt = YeuCauLuuDiem(ma_yeu_cau=request_id, ma_nd=actor, ma_bang_diem=book.ma_bang_diem,
+                                     noi_dung_hash=digest, phien_ban=book.phien_ban, trang_thai_luu=book.trang_thai_luu)
+            dao.add_save_request(receipt)
     return {'message':'Đã lưu cơ cấu cột và điểm.','status':book.trang_thai_luu,'phien_ban':book.phien_ban,'gradebook_id':book.ma_bang_diem}
+
+
+def _request_uuid(value):
+    try:
+        if not isinstance(value, str):
+            raise ValueError()
+        return str(UUID(value))
+    except (ValueError, TypeError, AttributeError):
+        raise GradeServiceError('Mã yêu cầu không hợp lệ.')
+
+
+def _receipt(row):
+    return {'message':'Yêu cầu đã được lưu.', 'status':row.trang_thai_luu,
+            'phien_ban':row.phien_ban, 'gradebook_id':row.ma_bang_diem, 'saved':True}
+
+
+def save_request_status(actor, request_id):
+    _user(actor, 'GIAO_VIEN')
+    row = dao.get_save_request(_request_uuid(request_id))
+    return _receipt(row) if row and row.ma_nd == actor else {'saved':False}
+

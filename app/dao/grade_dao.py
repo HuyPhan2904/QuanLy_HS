@@ -1,6 +1,6 @@
 """DAO dung chung cho phan cong, nhap diem, bao cao va xuat diem."""
 from app.extensions import db
-from app.models import (BangDiem,CotDiem,Diem,HocKy,HocSinh,KhoiLop,KhoiMonHoc,
+from app.models import (KetQuaMonHoc, YeuCauLuuDiem, BangDiem,CotDiem,Diem,HocKy,HocSinh,KhoiLop,KhoiMonHoc,
     LichSuDiem,LichSuKhoaBangDiem,Lop,MonHoc,NamHoc,PhanCongGiangDay,PhanLop)
 from app.dao import student_dao, common_dao
 
@@ -75,3 +75,18 @@ def transfer_scores(sid,lop,mon,hk,year,on):
 
 def has_unknown_roster_dates(class_id,on):
     return PhanLop.query.filter(PhanLop.ma_lop==class_id,PhanLop.tu_ngay.is_(None),db.or_(PhanLop.den_ngay.is_(None),PhanLop.den_ngay>=on)).first() is not None
+
+
+def ensure_subject_results(book_id, students):
+    existing = {r.ma_hs for r in KetQuaMonHoc.query.filter_by(ma_bang_diem=book_id).all()}
+    for student in students:
+        if student.ma_hs not in existing:
+            db.session.add(KetQuaMonHoc(ma_bang_diem=book_id, ma_hs=student.ma_hs))
+
+
+def get_save_request(request_id):
+    return db.session.get(YeuCauLuuDiem, request_id)
+
+
+def add_save_request(row):
+    db.session.add(row)

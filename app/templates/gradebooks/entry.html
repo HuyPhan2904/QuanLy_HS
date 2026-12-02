@@ -1,3 +1,34 @@
-{% extends 'base.html' %}{% block page_title %}Nhập điểm môn học{% endblock %}{% block head %}{{ super() }}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}{% block content %}
-<section class="panel"><div class="form-grid"><label>Lớp · Môn · Học kỳ · Năm học<select class="input" id="assignment"><option value="">Chọn phân công</option>{% for a,l,m in assignments %}<option value="{{ a.ma_phan_cong }}" data-hk="{{ a.ma_hk }}">{{ l.ten_lop }} · {{ m.ten_mon }}{% for h,n in semesters %}{% if h.ma_hk==a.ma_hk %} · {{ h.ten_hk }} · {{ n.ten_nam_hoc }}{% endif %}{% endfor %}</option>{% endfor %}</select></label><button class="btn btn-primary" id="load">Tải bảng điểm</button></div><p id="info" class="note">Chọn phân công để bắt đầu.</p><p id="status"></p><p id="message" role="status"></p></section>
-<section class="panel"><div class="toolbar"><select class="input" id="columnType"><option value="15P">15 phút</option><option value="1T">1 tiết</option><option value="THI">Điểm thi</option></select><button class="btn" id="addColumn" disabled>Thêm cột</button><select class="input" id="removeType"></select><button class="btn" id="removeColumn" disabled>Xóa cột trống</button></div><div class="table-wrap"><table class="table" id="gradeTable"><thead></thead><tbody></tbody></table></div><div class="actions"><button class="btn" id="saveDraft" disabled>Lưu tạm</button><button class="btn btn-primary" id="saveOfficial" disabled>Lưu chính thức</button><button class="btn" id="cancelEdit" disabled>Hủy chỉnh sửa / tải lại</button></div><p class="note">Điểm 0–10, tối đa 1 chữ số thập phân. Điểm lớp cũ chỉ để đối chiếu; giáo viên nhập lại sau khi kiểm tra.</p></section>{% endblock %}{% block scripts %}<script src="{{ url_for('static',filename='js/grades.js') }}" defer></script>{% endblock %}
+{% extends 'base.html' %}
+{% block page_title %}Nhập điểm môn học{% endblock %}
+{% block head %}{{ super() }}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
+{% block content %}
+<section class="panel">
+    <h3>BẢNG ĐIỂM MÔN HỌC</h3>
+    <div class="form-grid">
+        <label>Năm học<select class="input" id="yearSelect"><option value="">Chọn năm học</option></select></label>
+        <label>Học kỳ<select class="input" id="semesterSelect"><option value="">Chọn học kỳ</option></select></label>
+        <label>Lớp<select class="input" id="classSelect"><option value="">Chọn lớp</option></select></label>
+        <label>Môn học<select class="input" id="assignment"><option value="">Chọn môn học</option></select></label>
+        <button class="btn btn-primary" id="load">Tải bảng điểm</button>
+    </div>
+    <select id="assignmentOptions" hidden aria-hidden="true" tabindex="-1">
+        {% for a,l,m in assignments %}{% for h,n in semesters %}{% if h.ma_hk==a.ma_hk %}
+        <option value="{{ a.ma_phan_cong }}" data-hk="{{ h.ma_hk }}" data-hk-name="{{ h.ten_hk }}" data-year="{{ n.ma_nam_hoc }}" data-year-name="{{ n.ten_nam_hoc }}" data-class="{{ l.ma_lop }}" data-class-name="{{ l.ten_lop }}">{{ m.ten_mon }}</option>
+        {% endif %}{% endfor %}{% endfor %}
+    </select>
+    <p id="info" class="note">Chọn phân công để bắt đầu.</p>
+    <p id="status"></p><p id="message" role="status"></p>
+    <button class="btn" id="checkSave" disabled>Kiểm tra lần lưu trước</button>
+</section>
+<section class="panel">
+    <div class="toolbar">
+        <select class="input" id="columnType"><option value="15P">15 phút</option><option value="1T">1 tiết</option><option value="THI">Điểm thi</option></select>
+        <button class="btn" id="addColumn" disabled>Thêm cột</button>
+        <select class="input" id="removeType"></select><button class="btn" id="removeColumn" disabled>Xóa cột trống</button>
+    </div>
+    <div class="table-wrap"><table class="table" id="gradeTable"><thead></thead><tbody></tbody></table></div>
+    <div class="actions"><button class="btn" id="saveDraft" disabled>Lưu tạm</button><button class="btn btn-primary" id="saveOfficial" disabled>Lưu chính thức</button><button class="btn" id="cancelEdit" disabled>Hủy chỉnh sửa / tải lại</button></div>
+    <p class="note">Điểm 0–10, tối đa 1 chữ số thập phân. Điểm lớp cũ chỉ để đối chiếu. Điểm TB đã lưu được tính trên server; ô thiếu không tính trung bình.</p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/grades.js') }}" defer></script>{% endblock %}

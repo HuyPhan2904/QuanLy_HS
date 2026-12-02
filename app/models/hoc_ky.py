@@ -3,6 +3,12 @@ from app.extensions import db
 
 class HocKy(db.Model):
     __tablename__ = "hoc_ky"
+    nam_hoc = db.relationship('NamHoc', back_populates='hoc_kys')
+    phan_cong_giang_day = db.relationship('PhanCongGiangDay', back_populates='hoc_ky')
+
+    @property
+    def so_hoc_ky(self):
+        return {'HK1': 1, 'HK2': 2}[self.ten_hk]
 
     ma_hk = db.Column(db.Integer, primary_key=True)
     ma_nam_hoc = db.Column(

@@ -4,6 +4,18 @@ from app.extensions import db
 
 class Diem(db.Model):
     __tablename__ = "diem"
+    ma_nd = db.Column(db.Integer, db.ForeignKey('nguoi_dung.ma_nd'))
+    nguoi_nhap = db.relationship('NguoiDung', back_populates='diem_da_nhap')
+    cot_diem = db.relationship('CotDiem', back_populates='diems')
+    hoc_sinh = db.relationship('HocSinh', back_populates='diems')
+
+    def kiem_tra_hop_le(self):
+        from decimal import Decimal, InvalidOperation
+        try:
+            v = Decimal(str(self.gia_tri))
+            return v.is_finite() and 0 <= v <= 10 and v == v.quantize(Decimal('0.1'))
+        except (InvalidOperation, ValueError, TypeError):
+            return False
 
     ma_diem = db.Column(
         db.Integer, primary_key=True
