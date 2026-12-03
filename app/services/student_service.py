@@ -1,8 +1,7 @@
-"""UC03/04/05/11/12/13. Quy dinh, ngay hieu luc va phan lop dung chung."""
 import re
 import hashlib
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from app.dao import student_dao as dao
 from app.models import HocSinh, Lop, PhanLop, ThongTinTiepNhan, KetQuaNamHoc, YeuCauPhanLop
@@ -41,10 +40,17 @@ def _clean(form,student=None):
     gender={'Nam':'NAM','Nữ':'NU'}.get(form.get('gioi_tinh'),form.get('gioi_tinh'))
     if not name or len(name)>100 or not addr or len(addr)>255 or gender not in GENDERS:
         raise StudentServiceError('Họ tên, giới tính hoặc địa chỉ không hợp lệ.')
-    try: birth=date.fromisoformat(form.get('ngay_sinh',''))
-    except (TypeError,ValueError): raise StudentServiceError('Ngày sinh không hợp lệ.')
+    raw_birth = form.get('ngay_sinh') or ''
+    try:
+        if re.fullmatch(r'[0-9]{2}/[0-9]{2}/[0-9]{4}', raw_birth):
+            birth = datetime.strptime(raw_birth, '%d/%m/%Y').date()
+        elif re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', raw_birth):
+            birth = date.fromisoformat(raw_birth)
+        else:
+            raise ValueError('Invalid date')
+    except (TypeError, ValueError):
+        raise StudentServiceError('Ngày sinh không hợp lệ. Nhập theo DD/MM/YYYY.')
     if birth>date.today(): raise StudentServiceError('Ngày sinh không được ở tương lai.')
-    # Chi kiem tra tuoi tiep nhan khi tao moi/doi ngay sinh; khong chan sua HS da qua tuoi.
     if student is None or student.ngay_sinh!=birth:
         on=student.ngay_tiep_nhan if student else date.today()
         if on is None: raise StudentServiceError('Thiếu ngày tiếp nhận cũ; cần đối chiếu hồ sơ trước khi sửa ngày sinh.')
@@ -79,9 +85,8 @@ def _intake_data(form):
         if not old or len(old)>150: raise StudentServiceError('Nhập trường cũ.')
         kw.update(truong_cu=old)
         prev=dao.get_year(_id(form.get('ma_nam_hoc_truoc')))
-        earlier = [n for n in dao.list_years() if n.ngay_ket_thuc and n.ngay_ket_thuc < year.ngay_bat_dau]
-        if not prev or not earlier or prev.ma_nam_hoc != max(earlier, key=lambda n: n.ngay_ket_thuc).ma_nam_hoc:
-            raise StudentServiceError('Chọn năm học liền trước năm tiếp nhận.')
+        if not prev or not prev.ngay_ket_thuc or prev.ngay_ket_thuc >= year.ngay_bat_dau:
+            raise StudentServiceError('Chọn một năm học trước năm tiếp nhận.')
         conduct=form.get('ket_qua_ren_luyen')
         if conduct not in ('TOT','KHA','DAT','CHUA_DAT'): raise StudentServiceError('Chọn kết quả rèn luyện năm trước.')
         average=_score(form.get('diem_tb_ca_nam'))
@@ -103,7 +108,6 @@ def create_student(form):
 
 
 def preview_student(form):
-    """UC03: kiểm tra và hiển thị, không thêm hay sửa bản ghi."""
     data = _clean(form)
     if dao.find_duplicate_student(data['ho_ten'], data['ngay_sinh']):
         raise StudentServiceError('Hồ sơ trùng họ tên và ngày sinh.')
@@ -239,7 +243,6 @@ def eligible_students(year,grade):
 
 
 def _peak_load(lop,on):
-    # Kiem tra ca cac phan lop tuong lai da luu, khong chi ngay hien tai.
     placements=dao.placements_for_class(lop.ma_lop)
     points={on}|{p.tu_ngay for p in placements if p.tu_ngay and p.tu_ngay>=on}
     return max((len({p.ma_hs for p in placements if (p.tu_ngay is None or p.tu_ngay<=d) and (p.den_ngay is None or p.den_ngay>=d)}) for d in points),default=0)
@@ -285,7 +288,6 @@ def confirm_allocation(snapshot,version,request_id,actor,pairs=None):
 
 
 def move_options():
-    """Chi cung cap lua chon hien tai; move_student van kiem tra lai khi luu."""
     on = date.today()
     years = [y for y in dao.list_years() if y.ngay_bat_dau and y.ngay_ket_thuc
              and y.ngay_bat_dau <= on <= y.ngay_ket_thuc]
@@ -321,7 +323,6 @@ def move_student(sid,lid):
 
 
 def record_year_result(sid,form):
-    """Nhap ket qua da duoc nha truong xac nhan, khong tu suy dien diem."""
     with write_transaction():
         s=get_student_or_error(sid); y=dao.get_year(_id(form.get('ma_nam_hoc')))
         if not y or not y.ngay_ket_thuc or y.ngay_ket_thuc>=date.today(): raise StudentServiceError('Chỉ xác nhận năm học đã kết thúc.')
@@ -358,7 +359,6 @@ def allocation_status(request_id, actor):
 
 
 def effective_status(student,on=None):
-    """Trang thai cho phan lop/di hoc suy ra theo ngay; trang thai hanh chinh giu nguyen."""
     if student.trang_thai not in ('CHO_PHAN_LOP','DANG_HOC'): return student.trang_thai
     return 'DANG_HOC' if dao.current_placement(student.ma_hs,on or date.today()) else 'CHO_PHAN_LOP'
 
@@ -368,7 +368,6 @@ def legacy_student_data(sid):
 
 
 def reconcile_intake(sid,form):
-    """Chi bo sung pham vi/ngay thieu tu ho so da doi chieu, khong gia lap ket qua."""
     if form.get('verified')!='yes': raise StudentServiceError('Cần xác nhận đã đối chiếu hồ sơ thực tế.')
     with write_transaction():
         s=get_student_or_error(sid); t=s.thong_tin_tiep_nhan
@@ -380,7 +379,6 @@ def reconcile_intake(sid,form):
         if on>date.today() or (y.ngay_ket_thuc and on>y.ngay_ket_thuc): raise StudentServiceError('Ngày tiếp nhận không thuộc phạm vi hồ sơ.')
         if (s.ngay_tiep_nhan and s.ngay_tiep_nhan!=on) or (t and t.ngay_tiep_nhan!=on): raise StudentServiceError('Không được thay đổi ngày tiếp nhận đã lưu.')
         if t is None:
-            # Khong tu tao diem xet tuyen/diem nam truoc; ghi phan thong tin da duoc xac nhan.
             t=ThongTinTiepNhan(loai_tiep_nhan=1 if k.ten_khoi=='10' else 2,ngay_tiep_nhan=on); s.thong_tin_tiep_nhan=t
         if (t.ma_nam_hoc and t.ma_nam_hoc!=y.ma_nam_hoc) or (t.ma_khoi and t.ma_khoi!=k.ma_khoi): raise StudentServiceError('Không ghi đè phạm vi tiếp nhận đã lưu.')
         t.ma_nam_hoc=y.ma_nam_hoc; t.ma_khoi=k.ma_khoi; s.ngay_tiep_nhan=on

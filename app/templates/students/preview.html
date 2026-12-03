@@ -5,17 +5,17 @@
     <h3>HỒ SƠ HỌC SINH</h3>
     <dl>
         {% for key, label in [('ho_ten','Họ tên'),('gioi_tinh','Giới tính'),('ngay_sinh','Ngày sinh'),('dia_chi','Địa chỉ'),('so_dien_thoai','Số điện thoại'),('email','Email')] %}
-        <dt>{{ label }}</dt><dd>{{ preview.student[key] or '—' }}</dd>
+        <dt>{{ label }}</dt><dd>{{ (preview.student[key]|date_vi if key == 'ngay_sinh' else preview.student[key]|enum_label if key == 'gioi_tinh' else preview.student[key]) or '—' }}</dd>
         {% endfor %}
         <dt>Ngày tiếp nhận</dt><dd>{{ preview.intake.ngay_tiep_nhan }}</dd>
         <dt>Năm học / khối</dt><dd>{{ preview.year }} / {{ preview.grade }}</dd>
         {% if preview.intake.loai_tiep_nhan == 1 %}
-        <dt>Phương thức tuyển sinh</dt><dd>{{ preview.intake.phuong_thuc }}</dd>
+        <dt>Phương thức tuyển sinh</dt><dd>{{ preview.intake.phuong_thuc|enum_label }}</dd>
         <dt>Điểm đầu vào</dt><dd>{{ preview.intake.diem_xet_tuyen }}</dd>
         {% else %}
         <dt>Trường cũ</dt><dd>{{ preview.intake.truong_cu }}</dd>
         <dt>Kết quả năm học {{ preview.previous_year }}</dt>
-        <dd>Điểm TB: {{ preview.prior.diem_tb_ca_nam }} · Rèn luyện: {{ preview.prior.ket_qua_ren_luyen }}</dd>
+        <dd>Điểm TB: {{ preview.prior.diem_tb_ca_nam }} · Rèn luyện: {{ preview.prior.ket_qua_ren_luyen|enum_label }}</dd>
         {% endif %}
     </dl>
     <p>Hệ thống chưa lưu hồ sơ. Kiểm tra thông tin trước khi xác nhận.</p>

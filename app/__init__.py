@@ -1,4 +1,3 @@
-"""Application Factory chung."""
 from pathlib import Path
 from flask import Flask
 from sqlalchemy import event
@@ -16,8 +15,23 @@ def create_app(test_config=None):
         if not isinstance(key,str) or len(key)<32 or key in ("dev-only-change-this-secret-key", "replace-this-with-a-long-random-secret"):
             raise RuntimeError("Hay thiet lap FLASK_SECRET_KEY ngau nhien toi thieu 32 ky tu trong .env hoac moi truong.")
     db.init_app(app)
-    # Mot bo model duy nhat, nap truoc controller.
     from app import models
+    from app.models.enums import ENUM_LABELS, enum_label
+    from datetime import date, datetime
+
+    @app.template_filter('date_vi')
+    def date_vi(value):
+        if isinstance(value, date):
+            return value.strftime('%d/%m/%Y')
+        if isinstance(value, str) and value:
+            try:
+                return datetime.strptime(value, '%Y-%m-%d').strftime('%d/%m/%Y')
+            except ValueError:
+                return value
+        return ''
+
+    app.add_template_filter(enum_label, 'enum_label')
+    app.jinja_env.globals['enum_labels'] = ENUM_LABELS
     with app.app_context():
         if db.engine.dialect.name=='sqlite':
             @event.listens_for(db.engine,'connect')

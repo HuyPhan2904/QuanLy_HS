@@ -1,4 +1,3 @@
-// Tim kiem khong phan biet hoa thuong va dau tieng Viet.
 function normalizeText(value) {
     return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .toLowerCase().replace(/đ/g, 'd').trim();
@@ -12,7 +11,6 @@ if (allStudents) allStudents.addEventListener('change', () => {
     document.querySelectorAll('.student-check').forEach(input => { input.checked = allStudents.checked; });
 });
 
-// Bo chon phu thuoc: giu cac lua chon goc, chi hien thi pham vi dang chon.
 document.querySelectorAll('[data-cascade]').forEach(form => {
     const selects = [...form.querySelectorAll('select[data-depends], select[data-search]')];
     const original = new Map(selects.map(select => [select, [...select.options].map(o => o.cloneNode(true))]));
@@ -44,7 +42,6 @@ document.querySelectorAll('[data-cascade]').forEach(form => {
         });
     }
     form.addEventListener('change', event => { if (event.target.matches('select')) {
-        // Khi thay doi pham vi, xoa tu khoa cu de khong an nham lua chon.
         searchInputs.forEach(input => { if (event.target.dataset.search !== input.id) input.value = ''; });
         refresh();
     }});
@@ -55,8 +52,6 @@ document.querySelectorAll('[data-cascade]').forEach(form => {
     refresh();
 });
 
-// Loc va phan trang tren danh sach da tai. Khong xoa dong hay vo hieu hoa input,
-// de viec luu diem, phan lop va cac form van gui du lieu dung nhu truoc.
 document.querySelectorAll('table[data-filter]').forEach(table => {
     const body = table.tBodies[0];
     if (!body) return;
@@ -92,7 +87,6 @@ document.querySelectorAll('table[data-filter]').forEach(table => {
         const cell = row.cells[index < 0 ? row.cells.length + index : index];
         return cell ? (cell.dataset.filterValue ?? cell.textContent.trim()).split('|').map(x => x.trim()).filter(Boolean) : [];
     };
-    // Dong thong bao rieng, khong thay the dong du lieu goc.
     const empty = create('tr', 'filter-empty'); const emptyCell = create('td', '', 'Không tìm thấy kết quả phù hợp.'); empty.append(emptyCell); empty.hidden = true;
     function updateChoices() {
         const data = rows();
@@ -115,7 +109,6 @@ document.querySelectorAll('table[data-filter]').forEach(table => {
         const pages = Math.max(1,Math.ceil(matched.length/pageSize)); page = Math.min(page,pages-1);
         const visible = new Set(matched.slice(page*pageSize,(page+1)*pageSize));
         data.forEach(row => row.hidden = !visible.has(row));
-        // Giu thong bao rong san co neu chua tai du lieu.
         if (!empty.isConnected) body.append(empty);
         emptyCell.colSpan = Math.max(1,table.tHead?.rows[0]?.cells.length || 1);
         empty.hidden = !data.length || !!matched.length;
@@ -134,10 +127,33 @@ document.querySelectorAll('table[data-filter]').forEach(table => {
         bar.after(note);
     }
     updateChoices(); apply();
-    // Bang diem va bao cao duoc tai dong; cap nhat khi tbody thay doi.
     new MutationObserver(records => {
         if (records.some(record => [...record.addedNodes,...record.removedNodes].some(node => node !== empty))) {
             updateChoices(); restart();
         }
     }).observe(body,{childList:true});
+});
+
+
+const intakeYear = document.getElementById('intake-year');
+const priorYear = document.getElementById('intake-prior-year');
+if (intakeYear && priorYear) {
+    const original = [...priorYear.options].map(option => option.cloneNode(true));
+    function refreshPriorYears() {
+        const selected = priorYear.value;
+        const start = intakeYear.selectedOptions[0]?.dataset.start;
+        const options = original.filter(option => !option.value || !start || (option.dataset.end && option.dataset.end < start));
+        priorYear.replaceChildren(...options.map(option => option.cloneNode(true)));
+        priorYear.value = options.some(option => option.value === selected) ? selected : '';
+    }
+    intakeYear.addEventListener('change', refreshPriorYears);
+    refreshPriorYears();
+}
+
+document.querySelectorAll('input[name="ngay_sinh"][type="text"]').forEach(input => {
+    input.addEventListener('input', event => {
+        if (event.inputType?.startsWith('delete')) return;
+        const digits = input.value.replace(/[^0-9]/g, '').slice(0, 8);
+        input.value = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
+    });
 });

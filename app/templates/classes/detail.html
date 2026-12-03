@@ -8,7 +8,7 @@
         <tbody>
         {% for s in students %}
             <tr>
-                <td>{{ loop.index }}</td><td>{{ s.ho_ten }}<small class="muted block">Mã: {{ s.ma_hs }}</small></td><td>{{ s.gioi_tinh }}</td>
+                <td>{{ loop.index }}</td><td>{{ s.ho_ten }}<small class="muted block">Mã HS: {{ s.ma_hs }}</small></td><td>{{ s.gioi_tinh|enum_label }}</td>
                 <td>{{ s.ngay_sinh.year if s.ngay_sinh }}</td><td>{{ s.dia_chi }}</td>
             </tr>
         {% else %}
