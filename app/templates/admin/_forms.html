@@ -19,5 +19,5 @@
 </div>
 {% endmacro %}
 {% macro applied_status(value) %}
-<span class="admin-badge {{ 'on' if value == 'DANG_AP_DUNG' else '' }}">{{ 'Đang áp dụng' if value == 'DANG_AP_DUNG' else 'Ngừng áp dụng' }}</span>
+<span class="admin-badge {{ 'on' if value == 'DANG_AP_DUNG' else '' }}">{{ value|enum_label }}</span>
 {% endmacro %}

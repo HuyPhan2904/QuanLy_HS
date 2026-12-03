@@ -1,4 +1,3 @@
-"""Kiem tra Jinja2 voi du lieu dai dien, khong can database."""
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,6 +20,8 @@ ACCOUNT = {'ma_nd': 2, 'ho_ten': 'Giáo viên A', 'ten_dang_nhap': 'gv',
 def env():
     jinja = Environment(loader=FileSystemLoader(ROOT / 'app/templates'),
                         undefined=StrictUndefined, autoescape=select_autoescape())
+    from app.models.enums import enum_label
+    jinja.filters['enum_label'] = enum_label
     jinja.globals.update(url_for=lambda endpoint, **kw: '/' + endpoint,
                          csrf_token=lambda: 'csrf-test',
                          get_flashed_messages=lambda **kw: [])
@@ -63,8 +64,6 @@ def test_preview(env, preview):
     html = render(env, 'subject_preview', preview=preview, token='signed-preview',
                   year=1, catalog=CATALOG)
     assert html.count('value="signed-preview"') == 2
-    # Xac nhan/huy va dang xuat POST deu phai co CSRF. Kiem tra tung form,
-    # khong phu thuoc tong so token tren toan trang.
     from html.parser import HTMLParser
     class FormParser(HTMLParser):
         def __init__(self):

@@ -38,7 +38,7 @@
         {% for m in rows %}
         <tr>
             <td>{{ m.ma_mon }}</td><td><strong>{{ m.ten_mon }}</strong></td>
-            <td data-filter-value="{% if m.ds_lien_ket %}{% for lk in m.ds_lien_ket %}{{ 'Đang áp dụng' if lk.trang_thai == 'DANG_AP_DUNG' else 'Ngừng áp dụng' }}{% if not loop.last %}|{% endif %}{% endfor %}{% else %}Chưa áp dụng{% endif %}">
+            <td data-filter-value="{% if m.ds_lien_ket %}{% for lk in m.ds_lien_ket %}{{ lk.trang_thai|enum_label }}{% if not loop.last %}|{% endif %}{% endfor %}{% else %}Chưa áp dụng{% endif %}">
                 {% for lk in m.ds_lien_ket %}
                 <div class="admin-link-row"><span>Khối {{ lk.ten_khoi }} · {{ applied_status(lk.trang_thai) }}</span>
                     {% if lk.trang_thai == 'DANG_AP_DUNG' %}

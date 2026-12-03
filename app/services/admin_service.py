@@ -1,8 +1,3 @@
-"""Nghiep vu quan tri: UC10, UC14, UC15, UC16 va UC09.
-
-ma_admin phai lay tu current_user.ma_nd o Controller, khong lay tu form/JSON.
-Cac ham yeu_cau_* chi doc; chi xac_nhan_* moi ghi du lieu.
-"""
 
 from contextlib import contextmanager
 from datetime import date, datetime
@@ -87,7 +82,6 @@ def _chi_doc(fn):
 
 @contextmanager
 def _giao_dich():
-    """Dung mot co che giao dich ghi chung cho ca ba module."""
     from app.services.transaction import write_transaction
     if db.session.new or db.session.dirty or db.session.deleted:
         raise AdminServiceError('Có dữ liệu chưa lưu trong phiên làm việc.','TRANSACTION_BUSY',409)
@@ -156,7 +150,6 @@ def _tu_khoa(value):
     return value.strip()
 
 
-# UC10 tong quat va SD10.4 - Tim kiem.
 @_chi_doc
 def tai_danh_muc_va_pham_vi(ma_admin, ma_nam_hoc):
     _kiem_tra_quyen(ma_admin)
@@ -191,7 +184,6 @@ def tim_kiem_mon(ma_admin, ma_nam_hoc, tu_khoa='', ma_khoi_tuy_chon=None):
             for m in ds_mon if khoi is None or m.ma_mon in theo_mon]
 
 
-# SD10.1 - Them mon hoc. Buoc kiem tra va xac nhan tach rieng.
 def _kiem_tra_them(ma_nam_hoc, ma_khoi, ma_mon_chon, ten_moi):
     nam = _kiem_tra_nam_hoc(ma_nam_hoc, cho_phep_ghi=True)
     khoi = _kiem_tra_khoi(ma_khoi)
@@ -246,7 +238,6 @@ def xac_nhan_them_mon(ma_admin, du_lieu_da_chon, phien_ban_goc):
     return result
 
 
-# SD10.2 - Go mon hoc khoi khoi, khong xoa du lieu.
 def _kiem_tra_go(ma_mon, ma_khoi, ma_nam_hoc):
     nam = _kiem_tra_nam_hoc(ma_nam_hoc, cho_phep_ghi=True)
     khoi = _kiem_tra_khoi(ma_khoi)
@@ -283,7 +274,6 @@ def xac_nhan_go(ma_admin, ma_mon, ma_khoi, ma_nam_hoc, phien_ban_goc):
     return result
 
 
-# SD10.3 - Cap nhat ten dung chung, hien thi ca pham vi lich su.
 def _kiem_tra_cap_nhat(ma_mon, ten_moi):
     mon = _bat_buoc(dao.lay_mon(_ma(ma_mon, 'Môn học')), 'môn học')
     ten_moi = _ten_mon(ten_moi)
@@ -321,7 +311,6 @@ def xac_nhan_cap_nhat(ma_admin, ma_mon, ten_moi, phien_ban_goc):
     return result
 
 
-# UC14, UC15 - Quan ly tai khoan va phan quyen nhieu vai tro.
 def _chuoi(value, ten, max_length):
     if not isinstance(value, str) or not value.strip() or len(value.strip()) > max_length:
         raise AdminServiceError(f'{ten} không hợp lệ (1–{max_length} ký tự).')
@@ -378,7 +367,6 @@ def tao_tai_khoan(ma_admin, ten_dang_nhap, mat_khau, ho_ten, ds_vai_tro):
 
 
 def _bao_ve_admin_cuoi(u, giu_admin):
-    # Bao ve kha nang quan tri: khong vo hieu hoa admin hoat dong cuoi cung.
     if u.is_active and u.has_role('ADMIN') and not giu_admin and dao.dem_admin_hoat_dong() <= 1:
         raise AdminServiceError('Không được vô hiệu hóa quản trị viên hoạt động cuối cùng.',
                                 'LAST_ADMIN', 409)
@@ -409,7 +397,29 @@ def cap_nhat_trang_thai_tai_khoan(ma_admin, ma_nd, trang_thai):
     return result
 
 
-# UC16 - Phan cong giang day theo schema dang co.
+@_chi_doc
+def lay_tai_khoan(ma_admin, ma_nd):
+    _kiem_tra_quyen(ma_admin)
+    user = _bat_buoc(dao.lay_nguoi_dung(_ma(ma_nd, 'Tài khoản')), 'tài khoản')
+    return _user_dict(user)
+
+
+def dat_lai_mat_khau(ma_admin, ma_nd, mat_khau_admin, mat_khau_moi, xac_nhan_mat_khau):
+    with _giao_dich():
+        admin = _kiem_tra_quyen(ma_admin)
+        user = _bat_buoc(dao.lay_nguoi_dung(_ma(ma_nd, 'Tài khoản')), 'tài khoản')
+        if not isinstance(mat_khau_admin, str) or len(mat_khau_admin) > 256 or not admin.check_password(mat_khau_admin):
+            raise AdminServiceError('Mật khẩu quản trị viên không chính xác.', 'INVALID_PASSWORD', 400)
+        if not isinstance(mat_khau_moi, str) or not mat_khau_moi.strip() or not 8 <= len(mat_khau_moi) <= 256:
+            raise AdminServiceError('Mật khẩu mới phải có từ 8 đến 256 ký tự.')
+        if mat_khau_moi != xac_nhan_mat_khau:
+            raise AdminServiceError('Xác nhận mật khẩu không khớp.')
+        if user.check_password(mat_khau_moi):
+            raise AdminServiceError('Mật khẩu mới phải khác mật khẩu hiện tại.')
+        user.set_password(mat_khau_moi)
+        db.session.flush()
+
+
 @_chi_doc
 def lay_danh_sach_phan_cong(ma_admin, ma_nam_hoc=None):
     _kiem_tra_quyen(ma_admin)
@@ -437,7 +447,6 @@ def phan_cong_giang_day(ma_admin, ma_giao_vien, ma_lop, ma_mon, ma_hk):
             raise AdminServiceError('Môn chưa áp dụng cho khối và năm học của lớp.')
         pc = dao.lay_phan_cong(lop.ma_lop, mon.ma_mon, hk.ma_hk)
         if pc and pc.ma_nd != gv.ma_nd:
-            # Schema co UNIQUE(lop, mon), chua ho tro giao vien khac theo hoc ky.
             raise AdminServiceError('Lớp–môn–học kỳ đã có giáo viên khác.',
                                     'ASSIGNMENT_CONFLICT', 409)
         if pc is None:
@@ -452,7 +461,6 @@ def phan_cong_giang_day(ma_admin, ma_giao_vien, ma_lop, ma_mon, ma_hk):
     return result
 
 
-# UC09 - mot nguon quy dinh co lich su hieu luc.
 @_chi_doc
 def lay_quy_dinh(ma_admin):
     _kiem_tra_quyen(ma_admin)
@@ -472,7 +480,6 @@ def cap_nhat_quy_dinh(ma_admin, tuoi_toi_thieu, tuoi_toi_da, si_so_toi_da):
     return values
 
 
-# Danh muc chi doc cho Controller; khong thay doi schema hay nghiep vu ghi.
 @_chi_doc
 def lay_danh_sach_nam_hoc(ma_admin):
     _kiem_tra_quyen(ma_admin)
@@ -530,7 +537,6 @@ def thiet_lap_nam_hoc(ma_admin, form):
         if y is None:
             y=NamHoc(ten_nam_hoc=name,ngay_bat_dau=start,ngay_ket_thuc=end); common.add(y); common.flush()
         else:
-            # Khong doi moc da dung cho du lieu lich su; chi bo sung moc thieu.
             if (y.ngay_bat_dau and y.ngay_bat_dau!=start) or (y.ngay_ket_thuc and y.ngay_ket_thuc!=end): raise AdminServiceError('Năm học đã có mốc khác; cần đối chiếu dữ liệu trước khi sửa.')
             y.ngay_bat_dau=start; y.ngay_ket_thuc=end
         sems={h.ten_hk:h for h in common.get_semesters(y.ma_nam_hoc)}
@@ -545,6 +551,6 @@ def thiet_lap_nam_hoc(ma_admin, form):
             g=grades.get(label)
             if g is None: g=KhoiLop(ten_khoi=label); common.add(g); common.flush()
             if g.ma_khoi not in existing:
-                if end<date.today(): continue  # khong tao lop qua khu gia
+                if end<date.today(): continue
                 common.add(Lop(ten_lop=label+'A1',ma_khoi=g.ma_khoi,ma_nam_hoc=y.ma_nam_hoc))
     return y.ma_nam_hoc

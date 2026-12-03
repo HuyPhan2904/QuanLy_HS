@@ -1,8 +1,3 @@
-"""Controller quan tri: UC09, UC10, UC14, UC15, UC16.
-
-UC08/UC17 su dung reports_bp cua nguoi 2. Controller khong truy van DB,
-khong commit va khong thay the cac kiem tra trong admin_service.
-"""
 
 from hashlib import sha256
 from hmac import compare_digest
@@ -11,6 +6,7 @@ from flask import (Blueprint, abort, current_app, flash, redirect,
                    render_template, request, session, url_for)
 from flask_login import current_user
 from app.services.access import require_roles
+from app.models.enums import enum_label, TrangThaiTaiKhoan
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
@@ -20,14 +16,11 @@ admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 PREVIEW_MAX_AGE = 600
 PREVIEW_SESSION_KEY = 'admin_preview_digest'
 PREVIEW_SALT = 'quanly-hs-admin-uc10-v1'
-ROLE_LABELS = {'ADMIN': 'Quản trị viên', 'GIAO_VIEN': 'Giáo viên',
-               'GIAO_VU': 'Nhân viên nhà trường'}
-STATUS_LABELS = {'HOAT_DONG': 'Hoạt động', 'TAM_KHOA': 'Tạm khóa',
-                 'DA_KHOA': 'Đã khóa'}
+ROLE_LABELS = {role: enum_label(role) for role in ('ADMIN', 'GIAO_VIEN', 'GIAO_VU')}
+STATUS_LABELS = {status.value: enum_label(status) for status in TrangThaiTaiKhoan}
 
 
 class AdminPageError(Exception):
-    """Loi an toan de hien thi, khong chua thong tin DB noi bo."""
 
     def __init__(self, message, status=400, code='INVALID_REQUEST'):
         super().__init__(message)
@@ -67,7 +60,6 @@ def handle_admin_error(error):
 
 @admin_bp.errorhandler(SQLAlchemyError)
 def handle_database_error(error):
-    # Khong hien thi SQL, tham so hay traceback cho nguoi dung.
     current_app.logger.error('Admin database error: %s', type(error).__name__)
     return _page('error.html', page_title='Không thể thực hiện',
                  message='Không thể đọc hoặc lưu dữ liệu. Hãy kiểm tra trạng thái trước khi thử lại.',
@@ -85,7 +77,6 @@ def handle_unexpected_error(error):
 
 
 def _positive_int(value, label):
-    # Chi kiem tra dinh dang request; Service van kiem tra du lieu/nghiep vu.
     if (not isinstance(value, str) or not value.isascii() or not value.isdigit()
             or len(value) > 10):
         raise AdminPageError(f'{label} không hợp lệ.')
@@ -104,8 +95,6 @@ def _digest(token):
 
 
 def _issue_preview(preview, ma_nam_hoc):
-    # Snapshot do Service tao, ky gan voi tai khoan. Session chi giu digest,
-    # khong dua toan bo danh sach anh huong vao cookie.
     token = _serializer().dumps({'ma_admin': current_user.ma_nd,
                                  'ma_nam_hoc': ma_nam_hoc, 'preview': preview})
     session[PREVIEW_SESSION_KEY] = _digest(token)
@@ -136,7 +125,6 @@ def index():
     return _page('index.html', page_title='Quản trị hệ thống')
 
 
-# UC10 - Danh muc, tim kiem va xem truoc/xac nhan.
 @admin_bp.get('/subjects')
 def subjects():
     years = _call('lay_danh_sach_nam_hoc')
@@ -165,7 +153,6 @@ def subject_preview(action):
                         _positive_int(form.get('phien_ban'), 'Phiên bản môn'))
     else:
         abort(404)
-    # Lay ten nam hoc/khoi de hien thi; khong thay doi snapshot cua Service.
     catalog = _call('tai_danh_muc_va_pham_vi', year)
     if action == 'rename' and not preview['co_thay_doi']:
         flash('Tên môn không thay đổi.', 'info')
@@ -178,7 +165,6 @@ def subject_preview(action):
 @admin_bp.post('/subjects/confirm')
 def subject_confirm():
     data = _read_preview(request.form.get('preview_token', ''))
-    # Chi su dung snapshot da ky, khong nhan ID/phien ban moi tu form.
     preview = data['preview']
     version = preview['phien_ban_goc']
     session.pop(PREVIEW_SESSION_KEY, None)
@@ -204,7 +190,6 @@ def subject_cancel():
     return redirect(url_for('admin.subjects', ma_nam_hoc=data['ma_nam_hoc']))
 
 
-# UC14, UC15 - Chi hien thi vai tro da ton tai, khong seed vai tro moi.
 @admin_bp.get('/users')
 def users():
     keyword = request.args.get('tu_khoa', '')
@@ -238,7 +223,17 @@ def user_status(ma_nd):
     return redirect(url_for('admin.users'))
 
 
-# UC16 - Lua chon danh muc tu Service, khong truy van trong Controller.
+@admin_bp.route('/users/<int:ma_nd>/password', methods=['GET', 'POST'])
+def user_password(ma_nd):
+    if request.method == 'POST':
+        _call('dat_lai_mat_khau', ma_nd, request.form.get('mat_khau_admin'),
+              request.form.get('mat_khau_moi'), request.form.get('xac_nhan_mat_khau'))
+        flash('Đã đổi mật khẩu tài khoản.', 'success')
+        return redirect(url_for('admin.users'))
+    user = _call('lay_tai_khoan', ma_nd)
+    return _page('user_password.html', page_title='Đổi mật khẩu tài khoản', user=user)
+
+
 @admin_bp.get('/assignments')
 def assignments():
     options = _call('lay_danh_muc_phan_cong')
@@ -263,7 +258,6 @@ def assignment_create():
     return redirect(url_for('admin.assignments'))
 
 
-# UC09 - Dùng nguồn quy định có lịch sử hiệu lực.
 @admin_bp.get('/rules')
 def rules():
     values = _call('lay_quy_dinh')
