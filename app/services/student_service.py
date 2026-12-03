@@ -127,7 +127,19 @@ def update_student(id,form):
         for k,v in data.items(): setattr(s,k,v)
 
 
-def list_students(keyword=None): return [(s,calculate_age(s.ngay_sinh) if s.ngay_sinh else None,effective_status(s)) for s in dao.search_students(keyword)]
+def list_students(keyword=None, current_classes=None):
+    if current_classes is None:
+        current_classes = dao.current_class_map(date.today())
+    def status(student):
+        if student.trang_thai not in ('CHO_PHAN_LOP', 'DANG_HOC'):
+            return student.trang_thai
+        return 'DANG_HOC' if student.ma_hs in current_classes else 'CHO_PHAN_LOP'
+    return [(s, calculate_age(s.ngay_sinh) if s.ngay_sinh else None, status(s))
+            for s in dao.search_students(keyword)]
+
+
+def current_classes_for_display():
+    return dao.current_class_map(date.today())
 
 
 def delete_student(id):
@@ -270,6 +282,24 @@ def confirm_allocation(snapshot,version,request_id,actor,pairs=None):
         dao.add(YeuCauPhanLop(ma_yeu_cau=request_id,ma_nd=actor,noi_dung_hash=digest,so_hoc_sinh=len(pairs),
                              ma_nam_hoc=snapshot['year'],ma_khoi=snapshot['grade'],ngay_hieu_luc=on))
     return len(pairs)
+
+
+def move_options():
+    """Chi cung cap lua chon hien tai; move_student van kiem tra lai khi luu."""
+    on = date.today()
+    years = [y for y in dao.list_years() if y.ngay_bat_dau and y.ngay_ket_thuc
+             and y.ngay_bat_dau <= on <= y.ngay_ket_thuc]
+    classes, students = [], []
+    capacity = get_rules(on)['SI_SO_TOI_DA'] if years else 0
+    for year in years:
+        sizes = dao.class_size_map(year.ma_nam_hoc, on)
+        for lop in dao.list_classes(year.ma_nam_hoc):
+            classes.append(dict(lop=lop, size=sizes.get(lop.ma_lop, 0),
+                                capacity=capacity,
+                                available=_peak_load(lop, on) < capacity))
+        for student, class_id in dao.move_candidates(year.ma_nam_hoc, on):
+            students.append(dict(student=student, class_id=class_id))
+    return dict(years=years, blocks=dao.list_blocks(), classes=classes, students=students)
 
 
 def move_student(sid,lid):

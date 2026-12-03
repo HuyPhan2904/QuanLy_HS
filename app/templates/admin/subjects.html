@@ -32,13 +32,13 @@
 </section>
 <section class="admin-panel">
     <h2>Kết quả tìm kiếm <small>({{ rows|length }} môn)</small></h2>
-    <div class="admin-table-wrap"><table class="admin-table">
+    <div class="admin-table-wrap"><table class="admin-table" data-filter="2">
         <thead><tr><th>Mã môn</th><th>Tên môn học</th><th>Khối và trạng thái</th><th>Cập nhật tên dùng chung</th></tr></thead>
         <tbody>
         {% for m in rows %}
         <tr>
             <td>{{ m.ma_mon }}</td><td><strong>{{ m.ten_mon }}</strong></td>
-            <td>
+            <td data-filter-value="{% if m.ds_lien_ket %}{% for lk in m.ds_lien_ket %}{{ 'Đang áp dụng' if lk.trang_thai == 'DANG_AP_DUNG' else 'Ngừng áp dụng' }}{% if not loop.last %}|{% endif %}{% endfor %}{% else %}Chưa áp dụng{% endif %}">
                 {% for lk in m.ds_lien_ket %}
                 <div class="admin-link-row"><span>Khối {{ lk.ten_khoi }} · {{ applied_status(lk.trang_thai) }}</span>
                     {% if lk.trang_thai == 'DANG_AP_DUNG' %}

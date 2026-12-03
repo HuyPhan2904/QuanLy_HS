@@ -82,3 +82,27 @@ def all_placements(student_id):
 
 
 def get_placement(id): return db.session.get(PhanLop,id)
+
+
+def move_candidates(year, on):
+    """Danh sach dang hoc co lich phan lop hop le, khong co lich tuong lai."""
+    future = db.session.query(PhanLop.ma_hs).join(Lop).filter(
+        Lop.ma_nam_hoc == year, PhanLop.tu_ngay > on)
+    return (db.session.query(HocSinh, PhanLop.ma_lop)
+            .join(PhanLop, PhanLop.ma_hs == HocSinh.ma_hs)
+            .join(Lop, Lop.ma_lop == PhanLop.ma_lop)
+            .filter(Lop.ma_nam_hoc == year, *active_filter(on),
+                    PhanLop.tu_ngay < on,
+                    HocSinh.trang_thai.in_(['DANG_HOC', 'CHO_PHAN_LOP']),
+                    ~HocSinh.ma_hs.in_(future)).order_by(HocSinh.ho_ten, HocSinh.ma_hs).all())
+
+
+def current_class_map(on):
+    """Lay lop hien tai cho trang ho so trong mot truy van."""
+    rows = (db.session.query(PhanLop.ma_hs, Lop.ten_lop, NamHoc.ten_nam_hoc, KhoiLop.ten_khoi)
+            .join(Lop, Lop.ma_lop == PhanLop.ma_lop)
+            .join(NamHoc, NamHoc.ma_nam_hoc == Lop.ma_nam_hoc)
+            .join(KhoiLop, KhoiLop.ma_khoi == Lop.ma_khoi)
+            .filter(*active_filter(on), NamHoc.ngay_bat_dau <= on, NamHoc.ngay_ket_thuc >= on)
+            .order_by(NamHoc.ten_nam_hoc, Lop.ten_lop).all())
+    return {sid: dict(lop=lop, year=year, grade=grade) for sid, lop, year, grade in rows}

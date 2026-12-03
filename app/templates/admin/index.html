@@ -5,11 +5,12 @@
     <h1>Trang quản trị</h1>
     <p>Xin chào, {{ current_user.ho_ten }}. Chọn nghiệp vụ cần thực hiện.</p>
     <div class="admin-cards">
-        <a href="{{ url_for('admin.subjects') }}"><strong>UC10 · Quản lý môn học</strong><span>Thêm, áp dụng lại, đổi tên, gỡ và tìm kiếm môn theo khối, năm học.</span></a>
-        <a href="{{ url_for('admin.users') }}"><strong>UC14–UC15 · Tài khoản</strong><span>Tạo tài khoản, quản lý vai trò và trạng thái.</span></a>
-        <a href="{{ url_for('admin.assignments') }}"><strong>UC16 · Phân công</strong><span>Chọn giáo viên, lớp, môn và học kỳ.</span></a>
-        <a href="{{ url_for('admin.rules') }}"><strong>UC09 · Quy định</strong><span>Tuổi tiếp nhận và sĩ số tối đa.</span></a>
-        {% if reports_available %}<a href="{{ url_for('reports.index') }}"><strong>UC08–UC17 · Báo cáo và bảng điểm</strong><span>Sử dụng chức năng báo cáo và khóa/mở khóa hiện tại của hệ thống.</span></a>{% endif %}
+        <a href="{{ url_for('admin.years') }}"><strong>Thiết lập năm học</strong><span>Quản lý năm học và các học kỳ.</span></a>
+        <a href="{{ url_for('admin.subjects') }}"><strong>Quản lý môn học</strong><span>Thêm, áp dụng lại, đổi tên, gỡ và tìm kiếm môn theo khối, năm học.</span></a>
+        <a href="{{ url_for('admin.users') }}"><strong>Tài khoản</strong><span>Tạo tài khoản, quản lý vai trò và trạng thái.</span></a>
+        <a href="{{ url_for('admin.assignments') }}"><strong>Phân công</strong><span>Phân công theo năm học, học kỳ, khối, lớp và môn.</span></a>
+        <a href="{{ url_for('admin.rules') }}"><strong>Quy định</strong><span>Tuổi tiếp nhận và sĩ số tối đa.</span></a>
+        {% if reports_available %}<a href="{{ url_for('reports.index') }}"><strong>Báo cáo và bảng điểm</strong><span>Xem kết quả học tập và khóa hoặc mở khóa bảng điểm.</span></a>{% endif %}
     </div>
 </section>
 {% endblock %}

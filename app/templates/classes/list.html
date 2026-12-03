@@ -17,14 +17,14 @@
         <a class="btn btn-primary" href="{{ url_for('classes.create') }}">+ Thêm lớp</a>
     </div>
     <p class="note">Sĩ số tối đa: {{ rules.SI_SO_TOI_DA }}</p>
-    <table class="table">
+    <table class="table" data-filter="1,2,4">
         <thead><tr><th>Lớp</th><th>Khối</th><th>Năm học</th><th>Sĩ số</th><th>Chỗ trống</th><th></th></tr></thead>
         <tbody>
         {% for r in rows %}
             <tr>
                 <td><a href="{{ url_for('classes.detail', ma_lop=r.lop.ma_lop) }}">{{ r.lop.ten_lop }}</a></td>
                 <td>{{ r.khoi }}</td><td>{{ r.nam_hoc }}</td>
-                <td>{{ r.si_so }}</td><td>{{ r.cho_trong }}</td>
+                <td>{{ r.si_so }}</td><td data-filter-value="{{ 'Còn chỗ' if r.cho_trong else 'Đủ / vượt sĩ số' }}">{{ r.cho_trong }}</td>
                 <td class="row-actions">
                     <a class="btn" href="{{ url_for('classes.edit', ma_lop=r.lop.ma_lop) }}">Đổi tên</a>
                     <form method="post" action="{{ url_for('classes.delete', ma_lop=r.lop.ma_lop) }}"

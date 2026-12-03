@@ -3,12 +3,12 @@
 {% block content %}
 <section class="panel">
     <p class="note">Lớp: <b>{{ lop.ten_lop }}</b> · Sĩ số: <b>{{ students|length }}/{{ capacity if capacity is not none else "chưa rõ" }}</b></p>
-    <table class="table">
+    <table class="table" data-filter="2,3">
         <thead><tr><th>STT</th><th>Họ tên</th><th>Giới tính</th><th>Năm sinh</th><th>Địa chỉ</th></tr></thead>
         <tbody>
         {% for s in students %}
             <tr>
-                <td>{{ loop.index }}</td><td>{{ s.ho_ten }}</td><td>{{ s.gioi_tinh }}</td>
+                <td>{{ loop.index }}</td><td>{{ s.ho_ten }}<small class="muted block">Mã: {{ s.ma_hs }}</small></td><td>{{ s.gioi_tinh }}</td>
                 <td>{{ s.ngay_sinh.year if s.ngay_sinh }}</td><td>{{ s.dia_chi }}</td>
             </tr>
         {% else %}

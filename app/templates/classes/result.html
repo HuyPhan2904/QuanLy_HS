@@ -6,9 +6,9 @@
 <section class="panel">
     <h3>DANH SÁCH LỚP</h3>
     <p>Lớp: {{ row.lop.ten_lop }} · Sĩ số: {{ row.students|length }}</p>
-    <div class="table-wrap"><table class="table">
+    <div class="table-wrap"><table class="table" data-filter="2,3">
         <thead><tr><th>STT</th><th>Họ tên</th><th>Giới tính</th><th>Năm sinh</th><th>Địa chỉ</th></tr></thead>
-        <tbody>{% for s in row.students %}<tr><td>{{ loop.index }}</td><td>{{ s.ho_ten }}</td><td>{{ s.gioi_tinh or '' }}</td><td>{{ s.ngay_sinh.year if s.ngay_sinh }}</td><td>{{ s.dia_chi or '' }}</td></tr>{% else %}<tr><td colspan="5">Chưa có học sinh.</td></tr>{% endfor %}</tbody>
+        <tbody>{% for s in row.students %}<tr><td>{{ loop.index }}</td><td>{{ s.ho_ten }}<small class="muted block">Mã: {{ s.ma_hs }}</small></td><td>{{ s.gioi_tinh or '' }}</td><td>{{ s.ngay_sinh.year if s.ngay_sinh }}</td><td>{{ s.dia_chi or '' }}</td></tr>{% else %}<tr><td colspan="5">Chưa có học sinh.</td></tr>{% endfor %}</tbody>
     </table></div>
 </section>
 {% else %}<p>Không có lớp phù hợp.</p>{% endfor %}

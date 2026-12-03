@@ -16,7 +16,9 @@ def authorize(): pass
 @students_bp.get('/')
 def index():
     keyword=request.args.get('q','').strip()
-    return render_template('students/list.html',rows=service.list_students(keyword),keyword=keyword)
+    current_classes = service.current_classes_for_display()
+    return render_template('students/list.html', rows=service.list_students(keyword, current_classes),
+                           keyword=keyword, current_classes=current_classes)
 
 def _intake_form(form=None):
     return render_template('students/form.html', student=None, form=form or {},

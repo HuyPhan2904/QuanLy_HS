@@ -1,25 +1,47 @@
 {% extends "base.html" %}
 {% block page_title %}Chuyển lớp{% endblock %}
 {% block content %}
-<section class="panel">
-    <p class="note">Chỉ chuyển giữa các lớp cùng khối, cùng năm học và còn chỗ trống.</p>
-    <form method="post" class="form-grid">
+<section class="panel narrow-panel">
+    <h3>Thông tin chuyển lớp</h3>
+    <p class="note">Chọn học sinh đang học. Lớp chuyển đến phải cùng khối, cùng năm học và còn chỗ.</p>
+    <form method="post" class="form-grid" data-cascade>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Học sinh *
-            <select class="input" name="ma_hs" required>
-                <option value="">-- Chọn --</option>
-                {% for s in students %}<option value="{{ s.ma_hs }}">{{ s.ho_ten }} (#{{ s.ma_hs }})</option>{% endfor %}
+        <label>Năm học
+            <select class="input" name="ma_nam_hoc" id="move-year" required>
+                <option value="">Chọn năm học</option>
+                {% for y in options.years %}<option value="{{ y.ma_nam_hoc }}" {{ 'selected' if selected.get('ma_nam_hoc') == y.ma_nam_hoc|string or (not selected and options.years|length == 1) }}>{{ y.ten_nam_hoc }}</option>{% endfor %}
             </select>
         </label>
-        <label>Lớp mới *
-            <select class="input" name="ma_lop_moi" required>
-                <option value="">-- Chọn --</option>
-                {% for c in classes %}<option value="{{ c.ma_lop }}">{{ c.ten_lop }} – {{ years.get(c.ma_nam_hoc) }}</option>{% endfor %}
+        <label>Khối
+            <select class="input" name="ma_khoi" id="move-grade" required>
+                <option value="">Chọn khối</option>
+                {% for k in options.blocks %}<option value="{{ k.ma_khoi }}" {{ 'selected' if selected.get('ma_khoi') == k.ma_khoi|string }}>Khối {{ k.ten_khoi }}</option>{% endfor %}
             </select>
         </label>
-        <div class="actions form-wide">
-            <button class="btn btn-primary" type="submit">Chuyển lớp</button>
+        <label class="form-wide">Lớp hiện tại
+            <select class="input" name="ma_lop_cu" id="move-source" data-depends="move-year move-grade" required>
+                <option value="">Chọn lớp hiện tại</option>
+                {% for c in options.classes %}<option value="{{ c.lop.ma_lop }}" data-move-year="{{ c.lop.ma_nam_hoc }}" data-move-grade="{{ c.lop.ma_khoi }}" {{ 'selected' if selected.get('ma_lop_cu') == c.lop.ma_lop|string }}>{{ c.lop.ten_lop }} — {{ c.size }}/{{ c.capacity }} học sinh</option>{% endfor %}
+            </select>
+        </label>
+        <div class="form-wide field-stack">
+            <label for="move-search">Tìm học sinh</label>
+            <input class="input" type="search" id="move-search" placeholder="Nhập họ tên hoặc mã học sinh..." autocomplete="off">
+            <label for="move-student">Học sinh</label>
+            <select class="input" name="ma_hs" id="move-student" data-depends="move-source" data-search="move-search" required>
+                <option value="">Chọn học sinh</option>
+                {% for r in options.students %}<option value="{{ r.student.ma_hs }}" data-move-source="{{ r.class_id }}" {{ 'selected' if selected.get('ma_hs') == r.student.ma_hs|string }}>{{ r.student.ho_ten }} (Mã: {{ r.student.ma_hs }})</option>{% endfor %}
+            </select>
         </div>
+        <label class="form-wide">Lớp chuyển đến
+            <select class="input" name="ma_lop_moi" id="move-target" data-depends="move-year move-grade move-source move-student" data-exclude="move-source" required>
+                <option value="">Chọn lớp chuyển đến</option>
+                {% for c in options.classes if c.available %}<option value="{{ c.lop.ma_lop }}" data-move-year="{{ c.lop.ma_nam_hoc }}" data-move-grade="{{ c.lop.ma_khoi }}" {{ 'selected' if selected.get('ma_lop_moi') == c.lop.ma_lop|string }}>{{ c.lop.ten_lop }} — {{ c.size }}/{{ c.capacity }} học sinh</option>{% endfor %}
+            </select>
+        </label>
+        <div class="actions form-wide"><button class="btn btn-primary" type="submit">Xác nhận chuyển lớp</button></div>
+        <noscript>Hãy bật JavaScript để sử dụng bộ chọn lớp.</noscript>
     </form>
+    {% if not options.years %}<p class="note">Không có năm học đang diễn ra hoặc chưa thiết lập quy định.</p>{% endif %}
 </section>
 {% endblock %}

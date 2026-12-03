@@ -486,6 +486,15 @@ def lay_danh_muc_phan_cong(ma_admin):
     accounts = lay_danh_sach_tai_khoan(ma_admin)
     return {
         'ds_nam_hoc': lay_danh_sach_nam_hoc(ma_admin),
+        'ds_nam_hoc_ghi': [n.ma_nam_hoc for n in dao.lay_danh_sach_nam_hoc()
+                          if n.ngay_bat_dau and n.ngay_ket_thuc
+                          and n.ngay_bat_dau <= n.ngay_ket_thuc
+                          and n.ngay_ket_thuc >= date.today()],
+        'ds_khoi': [{'ma_khoi': k.ma_khoi, 'ten_khoi': k.ten_khoi}
+                    for k in dao.lay_danh_sach_khoi()],
+        'ds_lien_ket': [{'ma_mon': k.ma_mon, 'ma_khoi': k.ma_khoi,
+                         'ma_nam_hoc': k.ma_nam_hoc}
+                        for k in dao.lay_khoi_ap_dung_va_trang_thai(trang_thai=DANG_AP_DUNG)],
         'ds_lop': [{'ma_lop': l.ma_lop, 'ten_lop': l.ten_lop,
                     'ma_nam_hoc': l.ma_nam_hoc, 'ma_khoi': l.ma_khoi}
                    for l in dao.lay_danh_sach_lop()],

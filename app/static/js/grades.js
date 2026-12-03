@@ -53,7 +53,7 @@ function render(data, scope) {
     const header=document.createElement('tr'); ['STT','Họ tên',...data.columns.map(c=>`${c.type} ${c.attempt}`),'Điểm TB đã lưu','Đạt','Điểm lớp cũ / đối chiếu'].forEach(t=>cell(header,'th',t)); head.appendChild(header);
     data.columns.forEach(c=>{ if(c.type!=='THI') $('removeType').add(new Option(`${c.type} ${c.attempt}`,c.id)); });
     for (const [index, student] of data.students.entries()) {
-        const row=document.createElement('tr'); cell(row,'td',String(index+1)); cell(row,'td',student.name);
+        const row=document.createElement('tr'); cell(row,'td',String(index+1)); cell(row,'td',student.name); row.dataset.search = `${student.name} ${student.id}`;
         for (const c of data.columns) {
             const td=cell(row,'td',''); const input=document.createElement('input'); input.type='number'; input.min='0'; input.max='10'; input.step='0.1'; input.className='input'; input.dataset.student=student.id; input.dataset.column=c.id;
             input.value=data.scores[`${student.id}:${c.id}`] ?? ''; input.disabled=data.lock_status==='KHOA'; td.appendChild(input);

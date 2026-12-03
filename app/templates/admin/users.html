@@ -22,12 +22,12 @@
 </section>
 <section class="admin-panel">
     <h2>Danh sách tài khoản <small>({{ rows|length }})</small></h2>
-    <div class="admin-table-wrap"><table class="admin-table">
+    <div class="admin-table-wrap"><table class="admin-table" data-filter="2,3">
         <thead><tr><th>Mã</th><th>Tài khoản</th><th>Vai trò</th><th>Trạng thái</th></tr></thead><tbody>
         {% for u in rows %}<tr>
             <td>{{ u.ma_nd }}</td><td><strong>{{ u.ho_ten }}</strong><br><span class="admin-note">{{ u.ten_dang_nhap }}</span></td>
-            <td><form method="post" action="{{ url_for('admin.user_roles', ma_nd=u.ma_nd) }}" class="admin-stack">{{ csrf() }}{{ role_choices(roles, u.vai_tros, role_labels) }}<button class="admin-btn" type="submit" {{ 'disabled' if not roles else '' }}>Lưu vai trò</button></form></td>
-            <td><form method="post" action="{{ url_for('admin.user_status', ma_nd=u.ma_nd) }}" class="admin-stack">{{ csrf() }}<label class="admin-sr" for="status-{{ u.ma_nd }}">Trạng thái {{ u.ten_dang_nhap }}</label><select id="status-{{ u.ma_nd }}" name="trang_thai">{% for value, label in status_labels.items() %}<option value="{{ value }}" {{ 'selected' if u.trang_thai == value else '' }}>{{ label }}</option>{% endfor %}</select><button class="admin-btn" type="submit">Lưu trạng thái</button></form></td>
+            <td data-filter-value="{% for role in u.vai_tros %}{{ role_labels.get(role,role) }}{% if not loop.last %}|{% endif %}{% endfor %}"><form method="post" action="{{ url_for('admin.user_roles', ma_nd=u.ma_nd) }}" class="admin-stack">{{ csrf() }}{{ role_choices(roles, u.vai_tros, role_labels) }}<button class="admin-btn" type="submit" {{ 'disabled' if not roles else '' }}>Lưu vai trò</button></form></td>
+            <td data-filter-value="{{ status_labels.get(u.trang_thai,u.trang_thai) }}"><form method="post" action="{{ url_for('admin.user_status', ma_nd=u.ma_nd) }}" class="admin-stack">{{ csrf() }}<label class="admin-sr" for="status-{{ u.ma_nd }}">Trạng thái {{ u.ten_dang_nhap }}</label><select id="status-{{ u.ma_nd }}" name="trang_thai">{% for value, label in status_labels.items() %}<option value="{{ value }}" {{ 'selected' if u.trang_thai == value else '' }}>{{ label }}</option>{% endfor %}</select><button class="admin-btn" type="submit">Lưu trạng thái</button></form></td>
         </tr>{% else %}<tr><td colspan="4">Không có tài khoản phù hợp.</td></tr>{% endfor %}
         </tbody>
     </table></div>

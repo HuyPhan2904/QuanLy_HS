@@ -47,3 +47,60 @@ h1 { margin: 12px 0; font-size: clamp(28px, 5vw, 42px); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .actions { margin-top: 12px; display: flex; gap: 10px; }
 @media (max-width: 720px) { .sidebar { display: none; } .form-grid { grid-template-columns: 1fr; } }
+/* Giao dien dung chung: mau trung tinh, khoang cach gon, form va bang dong nhat. */
+:root { font-family: Arial, Helvetica, sans-serif; background: #f4f5f7; color: #222c38; font-size: 14px; --accent: #285b87; --line: #dce2e8; }
+.sidebar { width: 226px; background: #243649; padding: 20px 12px; }
+.brand { font-size: 19px; letter-spacing: .02em; color: #fff; padding-bottom: 14px; border-bottom: 1px solid #435366; }
+.nav-group { color: #b2c0cd; letter-spacing: .04em; }
+.nav-link { border-radius: 5px; padding: 10px; color: #e0e7ee; }
+.nav-link.active { background: #3e6587; }
+.nav-link:hover { background: #344e65; }
+.sidebar form { margin: 20px 10px 0; }
+.sidebar form .btn { width: 100%; border-color: #617487; background: transparent; color: #fff; }
+.topbar { padding: 17px 24px; }
+.topbar h2 { font-size: 19px; }
+.main { padding: 22px 24px; }
+.panel, .main .panel { border-radius: 8px; box-shadow: none; border-color: var(--line); padding: 20px; }
+.narrow-panel { max-width: 780px; margin-inline: auto; }
+h1 { font-size: 26px; }
+h3 { font-size: 17px; margin: 0 0 14px; }
+.note { max-width: none; line-height: 1.55; color: #586675; font-size: 13px; }
+.input, .btn { min-height: 36px; border-radius: 5px; font-family: inherit; }
+.input { background: #fff; color: #222c38; }
+.input:disabled, select:disabled { background: #f1f3f5; color: #687582; }
+.input:focus, .btn:focus-visible, a:focus-visible { outline: 2px solid #6898bc; outline-offset: 2px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); }
+.btn-primary:hover:not(:disabled) { background: #214b70; }
+.btn:not(.btn-primary):hover:not(:disabled) { background: #edf2f6; }
+.actions { flex-wrap: wrap; align-items: center; }
+.field-stack { display: grid; gap: 8px; }
+.table-wrap { overflow-x: auto; }
+.table { margin-bottom: 0; }
+.table th, .table td { padding: 9px 10px; border-color: var(--line); vertical-align: middle; }
+.table th { background: #edf1f5; color: #34465a; white-space: nowrap; }
+.table tbody tr:not([hidden]):hover { background: #f5f8fa; }
+.table td a { color: var(--accent); }
+.row-actions { flex-wrap: wrap; min-width: 165px; }
+.muted { color: #667686; font-size: 12px; }
+.block { display: block; margin-top: 4px; }
+.list-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.list-filters .input { width: auto; min-width: 125px; max-width: 240px; flex: 1 1 125px; }
+.list-filters input[type=search] { flex: 2 1 220px; max-width: 420px; }
+.list-footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 12px 0 6px; }
+.list-footer .note { margin-right: auto; }
+.filter-empty td { color: #667686; text-align: center; padding: 24px; }
+[hidden] { display: none !important; }
+#gradeTable input[type=number] { min-width: 68px; max-width: 95px; }
+.chart-wrap { max-width: 100%; }
+.alert-info { background: #edf4fa; color: #305677; }
+@media (max-width: 720px) {
+    .layout { display: block; }
+    .sidebar { display: block; width: 100%; padding: 12px; }
+    .sidebar nav { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .sidebar .nav-group { width: 100%; margin: 8px 4px 2px; }
+    .sidebar form { margin: 4px; }
+    .main { padding: 12px; }
+    .main .panel { padding: 14px; }
+    .list-filters .input { max-width: none; }
+    .inline .input { max-width: 100%; }
+}

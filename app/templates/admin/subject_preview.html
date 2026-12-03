@@ -2,7 +2,7 @@
 {% from 'admin/_forms.html' import csrf, applied_status with context %}
 {% block admin_content %}
 <section class="admin-panel">
-    <p class="admin-kicker">UC10 · XEM TRƯỚC</p>
+    <p class="admin-kicker">XEM TRƯỚC</p>
     {% if preview.nghiep_vu == 'THEM_MON' %}
         <h1>{{ {'TAO_MON':'Tạo môn học mới', 'THEM_LIEN_KET':'Thêm môn vào khối', 'AP_DUNG_LAI':'Áp dụng lại môn học'}[preview.hanh_dong] }}</h1>
         <dl class="admin-details"><dt>Môn học</dt><dd>{{ preview.ten_mon }}</dd><dt>Năm học</dt><dd>{% for y in catalog.ds_nam_hoc if y.ma_nam_hoc == preview.ma_nam_hoc %}{{ y.ten_nam_hoc }}{% endfor %}</dd><dt>Khối</dt><dd>{% for k in catalog.ds_khoi if k.ma_khoi == preview.ma_khoi %}{{ k.ten_khoi }}{% endfor %}</dd></dl>
@@ -16,7 +16,7 @@
         <h1>Đổi tên môn học</h1>
         <dl class="admin-details"><dt>Tên cũ</dt><dd>{{ preview.ten_cu }}</dd><dt>Tên mới</dt><dd>{{ preview.ten_moi }}</dd></dl>
         <p>Tên dùng chung thay đổi, mã môn và dữ liệu cũ được giữ nguyên. Phạm vi ảnh hưởng:</p>
-        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Năm học</th><th>Khối</th><th>Trạng thái</th></tr></thead><tbody>
+        <div class="admin-table-wrap"><table class="admin-table" data-filter="0,1,2"><thead><tr><th>Năm học</th><th>Khối</th><th>Trạng thái</th></tr></thead><tbody>
             {% for lk in preview.ds_anh_huong %}<tr><td>{{ lk.ten_nam_hoc }}</td><td>{{ lk.ten_khoi }}</td><td>{{ applied_status(lk.trang_thai) }}</td></tr>
             {% else %}<tr><td colspan="3">Chưa có liên kết môn–khối–năm học.</td></tr>{% endfor %}
         </tbody></table></div>

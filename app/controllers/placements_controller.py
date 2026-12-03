@@ -13,4 +13,10 @@ def move():
             s,old,new=service.move_student(request.form.get('ma_hs',type=int),request.form.get('ma_lop_moi',type=int))
             flash(f'Đã chuyển {s.ho_ten}: {old.ten_lop} → {new.ten_lop}.','success'); return redirect(url_for('placements.move'))
         except StudentServiceError as e: flash(str(e),'danger')
-    return render_template('classes/move.html',students=service.search_students(),classes=service.list_classes(),years={y.ma_nam_hoc:y.ten_nam_hoc for y in service.list_years()})
+    try:
+        options = service.move_options()
+    except StudentServiceError as e:
+        flash(str(e), 'danger')
+        options = dict(years=[], blocks=[], classes=[], students=[])
+    return render_template('classes/move.html', options=options,
+                           selected=request.form)
