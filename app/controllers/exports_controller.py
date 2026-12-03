@@ -6,6 +6,7 @@ from openpyxl.styles import Font,Alignment
 from app.services import grade_service as service
 from app.services.grade_service import GradeServiceError
 from app.services.access import require_roles
+from app.models.enums import enum_label
 
 exports_bp=Blueprint('exports',__name__,url_prefix='/exports')
 
@@ -14,7 +15,6 @@ def _xlsx(headers,rows,title,filename):
     wb=Workbook(); ws=wb.active; ws.title='Bang diem'; ws.append([title]); ws.append([]); ws.append(headers)
     for row in rows:
         ws.append(row)
-        # Du lieu nguoi dung phai la text, khong thanh cong thuc Excel.
         for c in ws[ws.max_row]:
             if isinstance(c.value,str) and c.value.startswith(('=','+','-','@')): c.data_type='s'
     for c in ws[3]: c.font=Font(bold=True); c.alignment=Alignment(horizontal='center')
@@ -41,11 +41,10 @@ def annual():
 @exports_bp.get('/grades.xlsx')
 @require_roles('ADMIN','GIAO_VIEN')
 def export_grades():
-    # Giu API xuat chi tiet cu; UC07 chinh la annual-average.xlsx.
     try:
         data=service.get_gradebook_data(request.args.get('ma_phan_cong',type=int),request.args.get('ma_hk',type=int),current_user.ma_nd,admin=current_user.has_role('ADMIN'))
         if not data['gradebook']: abort(404,'Chưa có bảng điểm.')
         report=service.get_report(data['gradebook'].ma_bang_diem); cols=data['columns']
         rows=[[r['student'].ma_hs,r['student'].ho_ten]+[data['scores'].get(f"{r['student'].ma_hs}:{c.ma_cot_diem}",'') for c in cols]+[float(r['average']) if r['average'] is not None else None] for r in report['rows']]
-        return _xlsx(['Mã học sinh','Họ tên']+[f'{c.loai_diem} lần {c.lan_thu}' for c in cols]+['Trung bình'],rows,f"BẢNG ĐIỂM - {data['class'].ten_lop} - {data['subject'].ten_mon}",'bang_diem.xlsx')
+        return _xlsx(['Mã HS','Họ tên']+[f'{enum_label(c.loai_diem)} lần {c.lan_thu}' for c in cols]+['Trung bình'],rows,f"BẢNG ĐIỂM - {data['class'].ten_lop} - {data['subject'].ten_mon}",'bang_diem.xlsx')
     except GradeServiceError as e: abort(400,str(e))

@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
+const enumLabels = JSON.parse($('gradeTable').dataset.enumLabels);
+const enumLabel = value => enumLabels[value] ?? value ?? '';
 let current = null;
 let busy = false;
 const pendingKey = 'qlhs-last-grade-request';
@@ -47,13 +49,13 @@ function clear() { current=null; $('gradeTable').querySelector('thead').replaceC
 function render(data, scope) {
     current={...data,...scope};
     $('info').textContent=`${data.class_name} · ${data.subject_name} · ${data.semester_name} · ${data.school_year}`;
-    $('status').textContent=`${data.save_status} / ${data.lock_status} · Phiên bản ${data.version}`;
+    $('status').textContent=`${enumLabel(data.save_status)} / ${enumLabel(data.lock_status)} · Phiên bản ${data.version}`;
     const head=$('gradeTable').querySelector('thead'), body=$('gradeTable').querySelector('tbody');
     head.replaceChildren(); body.replaceChildren(); $('removeType').replaceChildren();
-    const header=document.createElement('tr'); ['STT','Họ tên',...data.columns.map(c=>`${c.type} ${c.attempt}`),'Điểm TB đã lưu','Đạt','Điểm lớp cũ / đối chiếu'].forEach(t=>cell(header,'th',t)); head.appendChild(header);
-    data.columns.forEach(c=>{ if(c.type!=='THI') $('removeType').add(new Option(`${c.type} ${c.attempt}`,c.id)); });
+    const header=document.createElement('tr'); ['STT','Họ tên',...data.columns.map(c=>`${enumLabel(c.type)} ${c.attempt}`),'Điểm TB đã lưu','Đạt','Điểm lớp cũ / đối chiếu'].forEach(t=>cell(header,'th',t)); head.appendChild(header);
+    data.columns.forEach(c=>{ if(c.type!=='THI') $('removeType').add(new Option(`${enumLabel(c.type)} ${c.attempt}`,c.id)); });
     for (const [index, student] of data.students.entries()) {
-        const row=document.createElement('tr'); cell(row,'td',String(index+1)); cell(row,'td',student.name); row.dataset.search = `${student.name} ${student.id}`;
+        const row=document.createElement('tr'); cell(row,'td',String(index+1)); cell(row,'td',student.name).append(Object.assign(document.createElement('small'), {className:'muted block', textContent:`Mã HS: ${student.id}`})); row.dataset.search = `${student.name} ${student.id}`;
         for (const c of data.columns) {
             const td=cell(row,'td',''); const input=document.createElement('input'); input.type='number'; input.min='0'; input.max='10'; input.step='0.1'; input.className='input'; input.dataset.student=student.id; input.dataset.column=c.id;
             input.value=data.scores[`${student.id}:${c.id}`] ?? ''; input.disabled=data.lock_status==='KHOA'; td.appendChild(input);
@@ -62,7 +64,7 @@ function render(data, scope) {
         cell(row, 'td', average ?? '—');
         cell(row, 'td', average == null ? 'Chưa đủ điểm' : Number(average) >= 5 ? 'Đạt' : 'Chưa đạt');
         const hints = data.transfer_hints?.[student.id] || [];
-        const hintCell = cell(row, 'td', hints.map(h=>`${h.lop}: ${h.loai_diem} ${h.lan_thu}=${h.gia_tri}`).join('; ') || '—');
+        const hintCell = cell(row, 'td', hints.map(h=>`${h.lop}: ${enumLabel(h.loai_diem)} ${h.lan_thu}=${h.gia_tri}`).join('; ') || '—');
         if (hints.length && data.lock_status !== 'KHOA') {
             const label = document.createElement('label');
             const checkbox = document.createElement('input');

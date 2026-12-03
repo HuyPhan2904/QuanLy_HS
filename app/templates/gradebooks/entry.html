@@ -26,7 +26,7 @@
         <button class="btn" id="addColumn" disabled>Thêm cột</button>
         <select class="input" id="removeType"></select><button class="btn" id="removeColumn" disabled>Xóa cột trống</button>
     </div>
-    <div class="table-wrap"><table class="table" id="gradeTable" data-filter="-2" data-keep-edits data-search-label="Tìm học sinh trong bảng điểm"><thead></thead><tbody></tbody></table></div>
+    <div class="table-wrap"><table class="table" id="gradeTable" data-enum-labels='{{ enum_labels|tojson }}' data-filter="-2" data-keep-edits data-search-label="Tìm học sinh trong bảng điểm"><thead></thead><tbody></tbody></table></div>
     <div class="actions"><button class="btn" id="saveDraft" disabled>Lưu tạm</button><button class="btn btn-primary" id="saveOfficial" disabled>Lưu chính thức</button><button class="btn" id="cancelEdit" disabled>Hủy chỉnh sửa / tải lại</button></div>
     <p class="note">Điểm 0–10, tối đa 1 chữ số thập phân. Điểm lớp cũ chỉ để đối chiếu. Điểm TB đã lưu được tính trên server; ô thiếu không tính trung bình.</p>
 </section>
